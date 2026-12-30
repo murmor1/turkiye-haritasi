@@ -10,7 +10,8 @@
  *       drill: true,        // ile tıklayınca ilçelerine in
  *       onClick: function (kayit) { console.log(kayit.code, kayit.name); }
  *     });
- *     map.ready.then(function () { map.set({ code: '6', bgcolor: 'yellow' }); });
+ *     map.set({ code: '6', bgcolor: 'yellow' });
+ *     map.data({ '6': 12, '34': 40 }, { type: 'scale', domain: 'auto', colors: ['#deebf7', '#08519c'] });
  *   </script>
  *
  * Sunucu gerektirmez (file:// ile de çalışır), bağımlılığı yoktur.
@@ -24,7 +25,7 @@
   // ---- Adlar: yeniden adlandırmak için yalnızca burayı değiştirin -------------
   var KUTUPHANE_ADI = 'TurkiyeHaritasi';       // global ad alanı
   var VERI_ADI = KUTUPHANE_ADI + 'Veri';       // veri dosyalarının yazdığı global nesne
-  var SURUM = '0.2.0';
+  var SURUM = '0.3.0';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -62,12 +63,38 @@
     keyboard: false,           // Tab ile gezinme, Enter/Boşluk ile tıklama
     dataPath: null,            // veri klasörü; null = kütüphane dosyasına göre ../veri/
     data: null,                // dosya yerine veri: {viewBox, items} ya da {bolgeler, iller, ilceler}
+    values: null,              // kayıtlara bağlanan değerler; map.data(values, rule) ile aynı
+    rule: null,                // değerlerin renk kuralı; bkz. Harita.prototype.data
+    dataTransition: 300,       // değerler yenilenince renk geçişi (ms); 0 = kapalı
+    hoverMode: 'color',        // 'color' (hoverColor'a boya) | 'outline' (çerçeve) | 'brighten' (parlat)
+    legend: false,             // true ya da {position, title, format, otherLabel, noDataLabel}
+    tooltip: false,            // true ya da function (kayit) { return metin | Node; }
+    selectable: false,         // tıklayınca seçme: true = tek, 'multi' = çok
+    selectedStyle: null,       // seçim çerçevesi {color, width}; null = SECIM_STILI
     onClick: null,
     onEnter: null,
-    onLeave: null
+    onLeave: null,
+    onSelect: null
   };
 
-  var OLAYLAR = ['click', 'enter', 'leave', 'ready', 'error', 'viewchange'];
+  var OLAYLAR = ['click', 'enter', 'leave', 'ready', 'error', 'viewchange', 'select'];
+
+  var LEJANT = {
+    position: 'bottom-left',   // 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'below' (haritanın altında)
+    title: '',
+    format: null,              // function (deger) { return metin; }
+    otherLabel: 'Diğer',
+    noDataLabel: 'Veri yok'
+  };
+  var SECIM_STILI = { color: '#111', width: 2.5 };
+
+  // Desenler: 8×8 piksellik karo içindeki çizgi/nokta yolu
+  var DESENLER = {
+    'cizgi': 'M-2 2l4-4M0 8l8-8M6 10l4-4',
+    'ters-cizgi': 'M-2 6l4 4M0 0l8 8M6-2l4 4',
+    'kare': 'M0 4h8M4 0v8',
+    'nokta': 'M4 4h0'
+  };
 
   var TURKIYE_KUTUSU = [-32.088, -39.87, 5117.533, 2259.092];
   var YEDEK_RENK = '#ddd';     // rengi bilinmeyen kayıtlar
@@ -80,7 +107,7 @@
 
   // Gölge kökünün içindeki stil. Sayfanın CSS'i buraya ulaşamaz.
   // Öznitelikle (fill="...") verilen renkleri CSS kuralı ezdiği için,
-  // set() ile renk değişse bile .ustunde vurgusu her zaman kazanır.
+  // set() ya da data() ile renk değişse bile .ustunde vurgusu her zaman kazanır.
   var STIL = [
     ':host{display:block}',
     '.cerceve{all:initial;display:block;position:relative}',
@@ -93,17 +120,33 @@
     '.sinirlar{pointer-events:none;fill:none}',
     '.etiketler{pointer-events:none}',
     'text.kucuk{display:none}',
-    'svg.vurgu g.ustunde>path{fill:var(--vurgu-rengi)}',
+    'svg.vurgu g.ustunde>path:not(.desen){fill:var(--vurgu-rengi)}',
     'svg.vurgu text.ustunde{fill:var(--vurgu-etiket-rengi)}',
-    'g[data-code]:focus-visible>path{stroke:#0b57d0;stroke-width:3px}',
+    'svg.parlat g.ustunde>path:not(.desen){filter:brightness(1.1);stroke:#222;stroke-width:1.5px}',
+    'svg.veri-gecisi g[data-code]>path{transition:fill var(--veri-suresi) ease}',
+    'g[data-code]:focus-visible>path:not(.desen){stroke:#0b57d0;stroke-width:3px}',
+    '.desen,.cerceveler{pointer-events:none;fill:none}',
+    'pattern path{vector-effect:none}',
     '.geri{all:initial;position:absolute;top:8px;left:8px;padding:6px 12px;cursor:pointer;',
     'font:14px Arial,Helvetica,sans-serif;color:#222;background:#fff;border:1px solid #999;border-radius:4px}',
+    '.geri,.ileti{z-index:1}',
     '.geri:hover{background:#f0f0f0}',
     '.geri:focus-visible{outline:2px solid #0b57d0;outline-offset:1px}',
     '.ileti{all:initial;position:absolute;left:8px;bottom:8px;max-width:90%;padding:4px 8px;',
     'font:13px Arial,Helvetica,sans-serif;color:#555;background:rgba(255,255,255,.9);border-radius:4px}',
     '.ileti.hata{color:#a11;border:1px solid #d99}',
-    '.geri[hidden],.ileti[hidden]{display:none}'
+    '.lejant,.ipucu{all:initial;position:absolute;box-sizing:border-box;pointer-events:none;color:#222;',
+    'font:12px/1.35 Arial,Helvetica,sans-serif;background:rgba(255,255,255,.92);border:1px solid #bbb;border-radius:4px}',
+    '.lejant{max-width:45%;padding:6px 10px}',
+    '.lejant>div{display:flex;align-items:center;gap:6px;margin-top:3px}',
+    '.lejant>b{display:block}',
+    '.lejant.altta{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;max-width:none;margin-top:8px}',
+    '.lejant.altta>div{margin:0}',
+    '.lejant svg{flex:none;width:16px;height:12px;outline:1px solid rgba(0,0,0,.35)}',
+    '.lejant i{flex:none;width:72px;height:10px;outline:1px solid rgba(0,0,0,.35)}',
+    '.ipucu{left:0;top:0;z-index:2;width:max-content;max-width:min(280px,100%);padding:5px 9px;',
+    'font-size:13px;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 1px 4px rgba(0,0,0,.3)}',
+    '.geri[hidden],.ileti[hidden],.lejant[hidden],.ipucu[hidden]{display:none}'
   ].join('\n');
 
   // Aynı kapsayıcıya ikinci kez harita kurulursa eskisini kapatabilmek için
@@ -234,8 +277,147 @@
     return s;
   }
 
-  // Dışarıya verilen kopya
-  function kopya(d) {
+  // ---- Veri katmanı: renk kuralı ----------------------------------------------
+  function azHareket() {
+    return !!global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  var tuval, cozulenler = new Map();
+
+  // Herhangi bir CSS rengini [r, g, b] yapar (tarayıcıya çözdürerek); çözülemezse null
+  function renkCoz(renk) {
+    if (cozulenler.has(renk)) return cozulenler.get(renk);
+    tuval = tuval || document.createElement('canvas').getContext('2d');
+    // Geçersiz renk fillStyle'ı değiştirmez: iki ayrı başlangıç aynı sonucu veriyorsa renk geçerlidir
+    var okunan = ['#000', '#fff'].map(function (bas) {
+      tuval.fillStyle = bas;
+      tuval.fillStyle = renk;
+      return tuval.fillStyle;
+    });
+    var m = okunan[0] === okunan[1] && /^#(..)(..)(..)$|^rgba?\((\d+), (\d+), (\d+)/.exec(okunan[0]);
+    var rgb = !m ? null : m[1]
+      ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]
+      : [Number(m[4]), Number(m[5]), Number(m[6])];
+    cozulenler.set(renk, rgb);
+    return rgb;
+  }
+
+  function renkCozSart(renk) {
+    var rgb = renkCoz(renk);
+    if (!rgb) throw hata('renk çözülemedi: "' + renk + '".');
+    return rgb;
+  }
+
+  function karistir(a, b, t) {
+    return a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); });
+  }
+
+  function onaltilik(rgb) {
+    return '#' + rgb.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+  }
+
+  // Boş metin ve null sayı değildir (Number('') 0 verir)
+  function sayi(v) {
+    return v == null || v === '' || typeof v === 'boolean' ? NaN : Number(v);
+  }
+
+  // Değerin aralıktaki yeri, 0–1
+  function oranla(v, aralik) {
+    var en = aralik[1] - aralik[0];
+    return en ? Math.min(1, Math.max(0, (v - aralik[0]) / en)) : 0;
+  }
+
+  function aralikBul(istek, satirlar, alan) {
+    if (istek && istek !== 'auto') return istek.map(Number);
+    var enAz = Infinity, enCok = -Infinity;
+    (satirlar || []).forEach(function (s) {
+      var v = sayi(s[alan]);
+      if (!isFinite(v)) return;
+      if (v < enAz) enAz = v;
+      if (v > enCok) enCok = v;
+    });
+    return enAz > enCok ? [0, 1] : [enAz, enCok];
+  }
+
+  /** data() ile gelen satırlar: {kod: değer | satır} ya da [{code, value, ...}] -> Map(kod -> satır) */
+  function satirlariOku(satirlar) {
+    if (satirlar === null) return null;
+    if (typeof satirlar !== 'object') throw hata('data() için nesne ya da dizi bekleniyor.');
+    var sonuc = new Map();
+    function ekle(kod, satir) {
+      sonuc.set(String(kod), Object.assign({}, satir, { code: String(kod) }));
+    }
+    if (Array.isArray(satirlar)) {
+      satirlar.forEach(function (s) { if (var_mi(s, 'code')) ekle(s.code, s); });
+    } else {
+      Object.keys(satirlar).forEach(function (kod) {
+        var s = satirlar[kod];
+        ekle(kod, s !== null && typeof s === 'object' ? s : { value: s });
+      });
+    }
+    return sonuc;
+  }
+
+  /** Kuralı denetler, renkleri ve sayı aralıklarını önceden hesaplar. */
+  function kuralHazirla(kural, satirlar) {
+    var k = Object.assign({ noDataColor: '#e4e4e4', other: '#ccc' }, kural);
+    if (k.level != null && !SEVIYELER.hasOwnProperty(k.level)) throw hata('bilinmeyen seviye "' + k.level + '".');
+    if (k.type === 'scale') {
+      if (!Array.isArray(k.colors) || k.colors.length < 2) throw hata('type: "scale" için "colors" en az iki renkli bir dizi olmalı.');
+      k.renkler = k.colors.map(renkCozSart);
+      k.aralik = aralikBul(k.domain, satirlar, 'value');
+      k.steps = k.steps > 0 ? Math.floor(k.steps) : 0;
+    } else if (k.type === 'category') {
+      if (!k.colors || typeof k.colors !== 'object') throw hata('type: "category" için "colors" bir nesne olmalı: {deger: renk}.');
+      if (k.intensity) {
+        k.yogunluk = Object.assign({ min: 0.35 }, k.intensity);
+        k.yogunluk.aralik = aralikBul(k.intensity.domain, satirlar, k.intensity.field);
+        Object.keys(k.colors).forEach(function (a) { renkCozSart(k.colors[a]); });
+        renkCozSart(k.other);
+      }
+    } else if (k.type != null) {
+      throw hata('bilinmeyen kural türü "' + k.type + '". Geçerli türler: category, scale.');
+    }
+    [k.noDataPattern].concat(Object.keys(k.patterns || {}).map(function (a) { return k.patterns[a]; })).forEach(function (d) {
+      if (d && !DESENLER.hasOwnProperty(d)) {
+        throw hata('bilinmeyen desen "' + d + '". Geçerli desenler: ' + Object.keys(DESENLER).join(', ') + '.');
+      }
+    });
+    return k;
+  }
+
+  // t (0–1) için renk; basamaklıysa t önce basamağına yuvarlanır
+  function olcekRengi(k, t) {
+    if (k.steps) t = k.steps === 1 ? 0 : Math.min(k.steps - 1, Math.floor(t * k.steps + 1e-9)) / (k.steps - 1);
+    var yer = t * (k.renkler.length - 1), i = Math.min(k.renkler.length - 2, Math.floor(yer));
+    return onaltilik(karistir(k.renkler[i], k.renkler[i + 1], yer - i));
+  }
+
+  // Yoğunluk azaldıkça renk beyaza yaklaşır; 1 = rengin kendisi
+  function soldur(renk, t, enAz) {
+    return onaltilik(karistir([255, 255, 255], renkCoz(renk), enAz + (1 - enAz) * t));
+  }
+
+  /** Satırın görünüşü {tur: 'veri' | 'diger' | 'bos', renk, desen} */
+  function gorunusBul(k, satir) {
+    var v = satir && satir.value, bos = { tur: 'bos', renk: k.noDataColor, desen: k.noDataPattern };
+    if (k.type === 'scale') {
+      v = sayi(v);
+      return isFinite(v) ? { tur: 'veri', renk: olcekRengi(k, oranla(v, k.aralik)) } : bos;
+    }
+    if (v == null || v === '') return bos;
+    var bilinen = Object.prototype.hasOwnProperty.call(k.colors, v), y = k.yogunluk;
+    var renk = bilinen ? k.colors[v] : k.other;
+    var n = y ? sayi(satir[y.field]) : NaN;
+    return {
+      tur: bilinen ? 'veri' : 'diger',
+      renk: isFinite(n) ? soldur(renk, oranla(n, y.aralik), y.min) : renk,
+      desen: k.patterns && Object.prototype.hasOwnProperty.call(k.patterns, v) ? k.patterns[v] : null
+    };
+  }
+
+  // Dışarıya verilen kopya; satir: data() ile bağlanan değer satırı
+  function kopya(d, satir) {
     var s = {
       code: d.code,
       name: d.name,
@@ -249,6 +431,10 @@
     if (d.il) s.il = d.il;
     if (d.bolge) s.bolge = d.bolge;
     if (d.merkez) s.merkez = true;
+    if (satir) {
+      s.value = satir.value;
+      s.datum = Object.assign({}, satir);
+    }
     return s;
   }
 
@@ -264,6 +450,15 @@
       level: secenekler && secenekler.level, il: o.il, bolge: o.bolge
     }, d);
     o.level = ilk.level;
+    if (['color', 'outline', 'brighten'].indexOf(o.hoverMode) < 0) {
+      throw hata('bilinmeyen hoverMode "' + o.hoverMode + '". Geçerli değerler: color, outline, brighten.');
+    }
+    var lejant = this._lejantAyari = o.legend ? Object.assign({}, LEJANT, o.legend) : null;
+    if (lejant && !/^((top|bottom)-(left|right)|below)$/.test(lejant.position)) {
+      throw hata('bilinmeyen legend.position "' + lejant.position + '".');
+    }
+    var satirlar = o.values == null ? null : satirlariOku(o.values);
+    kuralHazirla(o.rule, satirlar);
 
     // Önce doğrula; hata olursa sayfaya dokunulmasın
     if (!this._eksikler(ilk).length) this._sec(ilk);
@@ -283,6 +478,10 @@
     this._gecmis = [];                     // back() için önceki görünümler
     this._degisiklikler = { bolge: {}, il: {}, ilce: {} };  // set() ile verilenler; görünüm değişince kaybolmaz
     this._bekleyen = [];                   // hazır olmadan gelen set() çağrıları
+    // Seviye başına data() katmanı: verilen kural, hazırlanmış hali, kod -> satır
+    this._katmanlar = { bolge: {}, il: {}, ilce: {} };
+    this._secili = { bolge: [], il: [], ilce: [] };         // seviye başına seçili kodlar
+    this._istenen = ilk;                   // son istenen görünüm; ilk çizimden önceki data()/select() buna işler
     this._istek = 0;                       // son görünüm isteğinin sırası; geciken yüklemeler elenir
 
     var self = this;
@@ -298,6 +497,8 @@
     if (o.onClick) this.on('click', o.onClick);
     if (o.onEnter) this.on('enter', o.onEnter);
     if (o.onLeave) this.on('leave', o.onLeave);
+    if (o.onSelect) this.on('select', o.onSelect);
+    if (o.values != null || o.rule) this.data(o.values, o.rule);
     this._git(ilk);
   }
 
@@ -368,6 +569,7 @@
   // geri: back() ile dönülüyorsa geçmişteki kayıt { gorunum, kutu }
   Harita.prototype._git = function (g, geri) {
     var self = this, istek = ++this._istek;
+    this._istenen = g;
     var eksik = this._eksikler(g);
     if (!eksik.length) {
       this._goster(g, this._sec(g), geri);
@@ -403,9 +605,13 @@
 
     var eskiKatman = this._katman;
     this.view = g;
+    this._ipucuKapat();
     this._ciz(g, kayitlar);
+    this._secimiCiz(this._secili[g.level]);  // bu görünümde olmayanlar seçimden düşer
+    this._lejantCiz();
     var kutu = geri ? geri.kutu : this._kutuHesapla(g, kayitlar, onceki ? eskiKutu : null);
     this._golgeAyarla(kutu);
+    this._desenleriAyarla(kutu);
     if (geri) this._gecmis.pop();
     else if (onceki) this._gecmis.push({ gorunum: onceki, kutu: eskiKutu });
     this._geriDugme.hidden = !(this.options.drill && this.options.backButton && this._gecmis.length);
@@ -455,7 +661,6 @@
   // Eski ve yeni katman üst üsteyken viewBox kaydırılır: önce yeni belirir, sonra eski silinir
   Harita.prototype._gecisYap = function (eskiKatman, bas, son) {
     var self = this, yeni = this._katman, sure = Number(this.options.animation) || 0;
-    var azHareket = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var kare, zaman, baslangic = null;
 
     this._gecisiBitir = function () {
@@ -468,7 +673,7 @@
       this._kutuAyarla(son);
       this._etiketleriAyarla();
     };
-    if (!sure || azHareket || document.hidden) {
+    if (!sure || azHareket() || document.hidden) {
       this._gecisiBitir();
       return;
     }
@@ -506,7 +711,8 @@
 
     var svg = this.svg = svgEl('svg', { role: 'group', 'aria-label': 'Türkiye haritası' });
     this._kutuAyarla(TURKIYE_KUTUSU);      // veri yüklenirken yer tutar
-    if (o.hoverColor) {
+    if (o.hoverColor && o.hoverMode === 'brighten') svg.classList.add('parlat');
+    if (o.hoverColor && o.hoverMode === 'color') {
       svg.classList.add('vurgu');
       svg.style.setProperty('--vurgu-rengi', o.hoverColor);
       svg.style.setProperty('--vurgu-etiket-rengi', o.hoverLabelColor || o.labelColor);
@@ -530,11 +736,31 @@
     ileti.setAttribute('role', 'status');
     ileti.hidden = true;
     cerceve.appendChild(ileti);
+
+    // #harita::part(legend) ve #harita::part(tooltip); ikisi de fareyi engellemez
+    function kutuEkle(sinif, part) {
+      var kutu = document.createElement('div');
+      kutu.className = sinif;
+      kutu.setAttribute('part', part);
+      kutu.hidden = true;
+      return cerceve.appendChild(kutu);
+    }
+    if (o.legend) {
+      this._lejant = kutuEkle('lejant', 'legend');
+      var yer = this._lejantAyari.position.split('-');
+      if (yer[0] === 'below') this._lejant.classList.add('altta');
+      else this._lejant.style[yer[0]] = o.drill && o.backButton && yer[0] === 'top' && yer[1] === 'left' ? '48px' : '8px';
+      if (yer[1]) this._lejant.style[yer[1]] = '8px';
+    }
+    if (o.tooltip) this._ipucu = kutuEkle('ipucu', 'tooltip');
     kok.appendChild(cerceve);
 
     // Genişlik değişince hangi etiketlerin sığdığı yeniden hesaplanır
     if (global.ResizeObserver) {
-      this._izleyici = new global.ResizeObserver(function () { self._etiketleriAyarla(); });
+      this._izleyici = new global.ResizeObserver(function () {
+        self._etiketleriAyarla();
+        self._desenleriAyarla(self._kutu);
+      });
       this._izleyici.observe(cerceve);
     }
   };
@@ -592,17 +818,20 @@
       var durum = self._ilkDurum(kayit, g);
       var grup = svgEl('g', { 'data-code': durum.code, role: o.keyboard ? 'button' : 'img', 'aria-label': kayit.name });
       if (o.keyboard) grup.setAttribute('tabindex', '0');
-      var baslik = svgEl('title', {});
-      baslik.textContent = kayit.name;
+      if (!o.tooltip) {                    // tarayıcının kendi ipucu bizimkiyle çakışmasın
+        var baslik = svgEl('title', {});
+        baslik.textContent = kayit.name;
+        grup.appendChild(baslik);
+      }
       var path = svgEl('path', { d: kayit.d });
       var text = svgEl('text', { 'data-label': durum.code });
-      grup.appendChild(baslik);
       grup.appendChild(path);
       sekiller.appendChild(grup);
       etiketler.appendChild(text);
       var k = { g: grup, path: path, text: text, durum: null, ilk: durum };
       self._kayitlar.set(durum.code, k);
       self._uygula(k, durum);
+      self._boya(k);
       var degisiklik = self._degisiklikler[g.level][durum.code];
       if (degisiklik) self._uygula(k, degisiklik);
     });
@@ -646,10 +875,16 @@
       code: i.code, name: i.name, level: i.level, il: i.il, bolge: i.bolge, merkez: i.merkez, label: {}
     });
     var p = k.path, t = k.text;
-    if (var_mi(yeni, 'bgcolor')) p.setAttribute('fill', d.bgcolor = yeni.bgcolor);
+    if (var_mi(yeni, 'bgcolor')) {
+      p.setAttribute('fill', d.bgcolor = yeni.bgcolor);
+      if (k.desen) k.desen = k.desen.remove();   // desen data() görünüşünün parçasıdır; onu _boya koyar
+    }
     if (var_mi(yeni, 'bordercolor')) p.setAttribute('stroke', d.bordercolor = yeni.bordercolor);
     if (var_mi(yeni, 'borderwidth')) p.setAttribute('stroke-width', d.borderwidth = yeni.borderwidth);
-    if (var_mi(yeni, 'display')) p.setAttribute('display', d.display = yeni.display);
+    if (var_mi(yeni, 'display')) {
+      [p, k.desen, k.secim].forEach(function (el) { if (el) el.setAttribute('display', yeni.display); });
+      d.display = yeni.display;
+    }
     var e = yeni.label;
     if (e == null) return;
     var de = d.label;
@@ -702,11 +937,11 @@
   Harita.prototype.get = function (code) {
     if (code == null || code === '') {
       var sonuc = [];
-      this._kayitlar.forEach(function (k) { sonuc.push(kopya(k.durum)); });
+      this._kayitlar.forEach(function (k) { sonuc.push(kopya(k.durum, this._satir(k))); }, this);
       return sonuc;
     }
     var k = this._kayitlar.get(String(code));
-    return k ? kopya(k.durum) : null;
+    return k ? kopya(k.durum, this._satir(k)) : null;
   };
 
   /**
@@ -730,7 +965,7 @@
     return this;
   };
 
-  /** Ekrandaki bütün kayıtları (ya da verilen kodu) ilk durumuna döndürür. */
+  /** Ekrandaki bütün kayıtları (ya da verilen kodu) ilk durumuna döndürür; data() renkleri kalır. */
   Harita.prototype.reset = function (code) {
     if (!this.view) { this._bekleyen = []; return this; }
     var degisiklikler = this._degisiklikler[this.view.level], hepsi = code == null || code === '';
@@ -739,16 +974,285 @@
       if (!hepsi && kod !== String(code)) return;
       delete degisiklikler[kod];
       this._uygula(k, k.ilk);
+      this._boya(k);
       secilen.push(k);
     }, this);
     this._etiketleriAyarla(secilen);
     return this;
   };
 
+  // ---- Veri katmanı: değerleri kayıtlara bağlama ---------------------------------
+  /**
+   * data(satirlar, kural) — değerleri kodlarına göre kayıtlara bağlar ve kurala göre boyar.
+   *   satirlar: { '6': 12 } ya da { '6': {value: 12, ...} } ya da [{code: '6', value: 12, ...}]
+   *   kural:    {type: 'category', colors: {A: '#..'}, other, patterns, intensity: {field, domain, min}}
+   *             {type: 'scale', domain: [enAz, enCok] | 'auto', colors: [c0, c1, ...], steps}
+   *             ortak alanlar: level, title, format, noDataColor, noDataPattern, flash
+   * Kural seviye başına saklanır: "type" verilmezse eski kuralın yalnızca verilen alanları değişir.
+   * "level" verilmezse ekrandaki seviyeye işler. set() ile verilmiş bgcolor'lar düşer.
+   * data()     -> seviyenin satırları (dizi, kopya)
+   * data(null) -> satırları kaldırır, kural kalır
+   */
+  Harita.prototype.data = function (satirlar, kural) {
+    var gorunen = this.view || this._istenen;
+    if (satirlar === undefined) {
+      var sonuc = [];
+      (this._katmanlar[gorunen.level].satirlar || []).forEach(function (s) { sonuc.push(Object.assign({}, s)); });
+      return sonuc;
+    }
+    if (!this.svg) return this;
+    var seviye = (kural && kural.level) || gorunen.level;
+    var kat = this._katmanlar[seviye] || {}, eski = kat.satirlar, yeni = satirlariOku(satirlar);
+    var ham = kural && kural.type ? kural : Object.assign({}, kat.ham, kural);
+    var hazir = kuralHazirla(ham, yeni);   // yanlış kuralda hata verir; eski katman bozulmadan kalır
+    kat.ham = ham;
+    kat.kural = hazir;
+    kat.satirlar = yeni;
+
+    // Yeni veri, önceki set() renklerinden üstündür (çizilmeyi bekleyenler dahil)
+    var degisiklikler = this._degisiklikler[seviye];
+    for (var kod in degisiklikler) delete degisiklikler[kod].bgcolor;
+    if (seviye !== gorunen.level) return this;
+    if (!this.view) {
+      this._bekleyen = [].concat.apply([], this._bekleyen).map(function (c) {
+        c = Object.assign({}, c);
+        delete c.bgcolor;
+        return c;
+      });
+      return this;
+    }
+
+    var self = this, sure = Number(this.options.dataTransition) || 0, hareketli = eski && yeni && !azHareket();
+    if (hareketli && sure) {
+      this.svg.style.setProperty('--veri-suresi', sure + 'ms');
+      this.svg.classList.add('veri-gecisi');
+      clearTimeout(this._veriZamani);
+      this._veriZamani = setTimeout(function () { self.svg.classList.remove('veri-gecisi'); }, sure + 100);
+    }
+    this._kayitlar.forEach(function (k, kod) {
+      this._boya(k);
+      if (!hareketli || !hazir.flash || hazir.type !== 'category') return;
+      var a = eski.get(kod), b = yeni.get(kod);
+      if (String(a && a.value) !== String(b && b.value) && k.path.animate) {
+        k.path.animate([{ fillOpacity: 1 }, { fillOpacity: 0.15 }, { fillOpacity: 1 }], { duration: 500, iterations: 2 });
+      }
+    }, this);
+    this._lejantCiz();
+    if (this._ipucuKod != null) this._ipucuAc(this._ipucuKod, this._ipucuYeri);
+    return this;
+  };
+
+  Harita.prototype._satir = function (k) {
+    var satirlar = this._katmanlar[k.ilk.level].satirlar;
+    return satirlar && satirlar.get(k.ilk.code);
+  };
+
+  // Kaydı değerine göre boyar; değer bağlı değilse ilk rengine döndürür
+  Harita.prototype._boya = function (k) {
+    var kat = this._katmanlar[k.ilk.level], boyali = kat.satirlar && kat.kural.type;
+    var gor = k.gorunus = boyali ? gorunusBul(kat.kural, kat.satirlar.get(k.ilk.code)) : null;
+    this._uygula(k, { bgcolor: gor ? gor.renk : k.ilk.bgcolor });
+    if (!gor || !gor.desen) return;
+    k.desen = svgEl('path', {
+      'class': 'desen', d: k.path.getAttribute('d'), display: k.durum.display,
+      style: 'fill:' + this._desenBul(gor, 'harita')
+    });
+    k.g.appendChild(k.desen);
+  };
+
+  // Görünüşün deseni için url(#…). Desenler ilk istendiklerinde kurulur: "lejant" olanı piksel
+  // ölçülüdür, "harita" olanı aynı karonun harita birimine ölçeklenen halidir.
+  Harita.prototype._desenBul = function (gor, yer) {
+    var rgb = renkCoz(gor.renk) || [255, 255, 255];
+    var koyu = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 110;
+    var ad = gor.desen + (koyu ? '-acik' : '-koyu'), id = ad + '-' + yer;
+    if (!this._desenler) {
+      this._desenler = svgEl('defs', {});
+      this.svg.insertBefore(this._desenler, this.svg.firstChild);
+    }
+    if (!this._desenler.querySelector('#' + id)) {
+      var desen = svgEl('pattern', { id: id, width: 8, height: 8, patternUnits: 'userSpaceOnUse' });
+      desen.appendChild(svgEl('path', {
+        d: DESENLER[gor.desen], stroke: koyu ? '#fff' : '#000', 'stroke-opacity': koyu ? 0.65 : 0.5,
+        'stroke-width': gor.desen === 'nokta' ? 3 : 1.4
+      }));
+      this._desenler.appendChild(desen);
+      this._desenleriAyarla(this._kutu);
+    }
+    return 'url(#' + id + ')';
+  };
+
+  // Desen karoları her yakınlıkta ekranda aynı boyda görünsün
+  Harita.prototype._desenleriAyarla = function (kutu) {
+    var genislik = this._desenler && this.svg.parentNode.clientWidth;
+    if (!genislik) return;
+    this._desenler.querySelectorAll('[id$="-harita"]').forEach(function (d) {
+      d.setAttribute('patternTransform', 'scale(' + kutu[2] / genislik + ')');
+    });
+  };
+
+  // ---- Lejant ----------------------------------------------------------------
+  // Değerin yazısı; once: öncelikli biçimleyici, yedek: ikinci
+  function bicimle(v, once, yedek) {
+    var f = once || yedek;
+    if (f) return String(f(v));
+    return typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : String(v);
+  }
+
+  Harita.prototype._lejantCiz = function () {
+    var kutu = this._lejant, self = this;
+    if (!kutu) return;
+    var kat = this._katmanlar[this.view.level], k = kat.kural, a = this._lejantAyari, turler = {};
+    this._kayitlar.forEach(function (kayit) { if (kayit.gorunus) turler[kayit.gorunus.tur] = true; });
+    kutu.textContent = '';
+    kutu.hidden = !(turler.veri || turler.diger);
+    if (kutu.hidden) return;
+
+    function yaz(v) { return bicimle(v, a.format, k.format); }
+    function satirEkle(parcalar) {
+      var div = document.createElement('div');
+      parcalar.forEach(function (p) {
+        if (typeof p !== 'string') { div.appendChild(p); return; }
+        div.appendChild(document.createElement('span')).textContent = p;
+      });
+      kutu.appendChild(div);
+    }
+    function ornek(gor, yazi) {
+      var svg = svgEl('svg', { 'aria-hidden': 'true' });
+      [gor.renk, gor.desen && self._desenBul(gor, 'lejant')].forEach(function (boya) {
+        if (boya) svg.appendChild(svgEl('rect', { width: '100%', height: '100%', style: 'fill:' + boya }));
+      });
+      satirEkle([svg, yazi]);
+    }
+    function serit(renkler, aralik, yazici) {
+      var i = document.createElement('i');
+      i.style.background = 'linear-gradient(to right,' + renkler.join(',') + ')';
+      satirEkle([yazici(aralik[0]), i, yazici(aralik[1])]);
+    }
+
+    var baslik = k.title || a.title;
+    if (baslik) kutu.appendChild(document.createElement('b')).textContent = baslik;
+    if (k.type === 'category') {
+      Object.keys(k.colors).forEach(function (v) {
+        ornek({ renk: k.colors[v], desen: k.patterns && k.patterns[v] }, yaz(v));
+      });
+      if (turler.diger) ornek({ renk: k.other }, a.otherLabel);
+      if (k.yogunluk) {
+        satirEkle([k.yogunluk.title || k.yogunluk.field]);
+        serit([soldur('#555', 0, k.yogunluk.min), '#555'], k.yogunluk.aralik, bicimle);
+      }
+    } else if (k.steps) {
+      for (var i = 0, en = (k.aralik[1] - k.aralik[0]) / k.steps; i < k.steps; i++) {
+        ornek({ renk: olcekRengi(k, (i + 0.5) / k.steps) }, yaz(k.aralik[0] + i * en) + ' – ' + yaz(k.aralik[0] + (i + 1) * en));
+      }
+    } else {
+      serit(k.renkler.map(onaltilik), k.aralik, yaz);
+    }
+    if (turler.bos) ornek({ renk: k.noDataColor, desen: k.noDataPattern }, a.noDataLabel);
+  };
+
+  // ---- İpucu -----------------------------------------------------------------
+  // Metinler textContent ile yazılır: veriden gelen HTML çalışmaz. HTML isteyen Node döndürür.
+  Harita.prototype._ipucuAc = function (kod, e) {
+    if (!this._ipucu) return;
+    var kayit = kod == null ? null : this.get(kod), f = this.options.tooltip, icerik = null;
+    if (kayit && typeof f === 'function') {
+      icerik = f.call(this, kayit);
+    } else if (kayit) {
+      icerik = kayit.name;
+      if (kayit.value != null && kayit.value !== '') {
+        icerik += '\n' + bicimle(kayit.value, this._katmanlar[kayit.level].kural.format, this._lejantAyari && this._lejantAyari.format);
+      }
+    }
+    if (!this._ipucu) return;              // işleyici haritayı kapattı
+    if (icerik == null || icerik === false || icerik === '') { this._ipucuKapat(); return; }
+    this._ipucu.textContent = '';
+    this._ipucu.appendChild(icerik.nodeType ? icerik : document.createTextNode(String(icerik)));
+    this._ipucu.hidden = false;
+    this._ipucuKod = kod;
+    this._ipucuYerlestir(e);
+  };
+
+  Harita.prototype._ipucuKapat = function () {
+    this._ipucuKod = null;
+    if (this._ipucu) this._ipucu.hidden = true;
+  };
+
+  // İmlecin sağ altına; sığmazsa öbür yanına. Her durumda çerçevenin içinde kalır.
+  Harita.prototype._ipucuYerlestir = function (e) {
+    var kutu = this._ipucu;
+    if (!kutu || kutu.hidden) return;
+    this._ipucuYeri = { clientX: e.clientX, clientY: e.clientY };
+    var cerceve = kutu.parentNode, r = cerceve.getBoundingClientRect();
+    function yer(imlec, boy, sinir) {
+      var y = imlec + 14 + boy > sinir ? imlec - 14 - boy : imlec + 14;
+      return Math.max(0, Math.min(y, sinir - boy));
+    }
+    kutu.style.transform = 'translate(' + yer(e.clientX - r.left, kutu.offsetWidth, cerceve.clientWidth) + 'px,' +
+      yer(e.clientY - r.top, kutu.offsetHeight, cerceve.clientHeight) + 'px)';
+  };
+
+  // ---- Seçim -----------------------------------------------------------------
+  /**
+   * select('6') / select(['6', '34']) seçer, select(null) seçimi kaldırır. Ekranda olmayan
+   * kodlar atlanır. selectable: true iken yalnızca ilk kod seçilir.
+   */
+  Harita.prototype.select = function (kodlar) {
+    if (!this.svg) return this;
+    kodlar = (kodlar == null ? [] : [].concat(kodlar)).map(String);
+    if (this.view) this._secimiDegistir(null, undefined, kodlar);
+    else this._secili[this._istenen.level] = kodlar;   // ilk çizimde uygulanır
+    return this;
+  };
+
+  /** Ekrandaki seçili kayıtlar (dizi). */
+  Harita.prototype.selected = function () {
+    if (!this.view) return [];
+    return this._secili[this.view.level].map(function (kod) { return this.get(kod); }, this);
+  };
+
+  // kod: tıklanan kayıt (seçiliyse bırakılır) ya da kodlar: yeni seçimin tamamı
+  Harita.prototype._secimiDegistir = function (kod, e, kodlar) {
+    var eski = this._secili[this.view.level];
+    if (!kodlar) {
+      var kalan = eski.filter(function (s) { return s !== kod; });
+      kodlar = this.options.selectable === 'multi' ? kalan : [];
+      if (kalan.length === eski.length) kodlar.push(kod);
+    }
+    this._secimiCiz(kodlar);
+    if (this._secili[this.view.level].join() !== eski.join()) this._yay('select', this.selected(), e);
+  };
+
+  Harita.prototype._secimiCiz = function (kodlar) {
+    var stil = Object.assign({}, SECIM_STILI, this.options.selectedStyle);
+    kodlar = kodlar.filter(function (kod, i) { return this._kayitlar.has(kod) && kodlar.indexOf(kod) === i; }, this);
+    if (this.options.selectable === true) kodlar = kodlar.slice(0, 1);
+    this._secili[this.view.level] = kodlar;
+    this._kayitlar.forEach(function (k, kod) {
+      var secili = kodlar.indexOf(kod) >= 0;
+      if (k.secim && !secili) k.secim = k.secim.remove();
+      else if (secili && !k.secim) k.secim = this._cerceveCiz(k, stil.color, stil.width);
+      if (this.options.selectable && this.options.keyboard) k.g.setAttribute('aria-pressed', secili);
+    }, this);
+  };
+
+  // Kaydın çerçevesini şekillerin üstünde ayrı katmana çizer: komşular örtmez, veri rengi görünür kalır.
+  // Alttaki beyaz çizgi koyu zeminde de seçilmesini sağlar.
+  Harita.prototype._cerceveCiz = function (k, renk, kalinlik) {
+    if (!this._cerceveler || this._cerceveler.parentNode !== this._katman) {
+      this._cerceveler = this._katman.insertBefore(svgEl('g', { 'class': 'cerceveler', 'aria-hidden': 'true' }), this._etiketler);
+    }
+    var g = svgEl('g', { display: k.durum.display }), d = k.path.getAttribute('d');
+    g.appendChild(svgEl('path', { d: d, stroke: '#fff', 'stroke-width': Number(kalinlik) + 2 }));
+    g.appendChild(svgEl('path', { d: d, stroke: renk, 'stroke-width': kalinlik }));
+    return this._cerceveler.appendChild(g);
+  };
+
   // ---- Olaylar ---------------------------------------------------------------
   /**
    * Olay dinleyici ekler.
    * 'click', 'enter', 'leave' -> (kayit, domOlayi)
+   * 'select' -> (seçili kayıtların dizisi, domOlayi)
    * 'viewchange' -> (gorunum), 'ready' -> (harita), 'error' -> (Error)
    */
   Harita.prototype.on = function (olay, isleyici) {
@@ -786,6 +1290,9 @@
     if (!k) return;
     k.g.classList.toggle('ustunde', acik);
     k.text.classList.toggle('ustunde', acik);
+    if (this.options.hoverMode !== 'outline' || !this.options.hoverColor) return;
+    if (k.cizgi) k.cizgi = k.cizgi.remove();
+    if (acik) k.cizgi = this._cerceveCiz(k, this.options.hoverColor, 2);
   };
 
   Harita.prototype._ustundenAyril = function (e) {
@@ -793,18 +1300,23 @@
     if (kod == null) return;
     this._ustunde = null;
     this._vurgula(kod, false);
+    this._ipucuKapat();
     this._yayKayit('leave', kod, e);
   };
 
-  // Önce click bildirilir. İşleyici olayı preventDefault() ile durdurduysa
-  // ya da görünümü kendisi değiştirdiyse alt seviyeye inilmez.
+  // Önce click bildirilir; ardından tıklamanın kendi işi yapılır: inilebilen seviyede inme,
+  // inilemeyende seçme. preventDefault() bu işi durdurur; durdurulan inme ise yerine
+  // seçme yapılır. İşleyici görünümü kendisi değiştirdiyse ikisi de yapılmaz.
   Harita.prototype._tikla = function (kod, e) {
     var istek = this._istek, drill = this.options.drill;
     var kayit = this.get(kod);
     this._yayKayit('click', kod, e);
-    if (!drill || !kayit || e.defaultPrevented || !this._gecerli(istek)) return;
-    if (kayit.level === 'il') this._git({ level: 'ilce', il: kod, bolge: null });
-    else if (kayit.level === 'bolge' && drill === 'bolge') this._git({ level: 'il', il: null, bolge: kod });
+    if (!kayit || !this._gecerli(istek)) return;
+    var alt = !drill ? null
+      : kayit.level === 'il' ? { level: 'ilce', il: kod, bolge: null }
+      : kayit.level === 'bolge' && drill === 'bolge' ? { level: 'il', il: null, bolge: kod } : null;
+    if (alt && !e.defaultPrevented) this._git(alt);
+    else if (this.options.selectable && (alt || !e.defaultPrevented)) this._secimiDegistir(kod, e);
   };
 
   Harita.prototype._olaylariBagla = function () {
@@ -819,6 +1331,7 @@
       pointerover: function (e) { dokunma = e.pointerType === 'touch'; },
       click: function (e) {
         var kod = kodBul(e.target);
+        if (dokunma) self._ipucuAc(kod, e);  // dokunmada ipucu tıklamayla açılır, boşa dokununca kapanır
         if (kod != null) self._tikla(kod, e);
       },
       mouseover: function (e) {
@@ -828,6 +1341,7 @@
         if (kod == null || !self.svg) return;
         self._ustunde = kod;
         self._vurgula(kod, true);
+        self._ipucuAc(kod, e);
         self._yayKayit('enter', kod, e);
       },
       mouseleave: function (e) { self._ustundenAyril(e); }
@@ -840,6 +1354,13 @@
         e.preventDefault();                // boşluk sayfayı kaydırmasın
       };
     }
+    if (this._ipucu) {
+      this._isleyiciler.mousemove = function (e) { if (!dokunma) self._ipucuYerlestir(e); };
+      this._disariDokunma = function (e) {
+        if (self.svg && e.composedPath().indexOf(self.svg) < 0) self._ipucuKapat();
+      };
+      document.addEventListener('pointerdown', this._disariDokunma, true);
+    }
     for (var ad in this._isleyiciler) this.svg.addEventListener(ad, this._isleyiciler[ad]);
   };
 
@@ -848,7 +1369,9 @@
     if (!this.svg) return;
     this._gecisiBitir();
     this._istek++;                         // süren yükleme sonuçlanınca çizmesin
+    clearTimeout(this._veriZamani);
     if (this._izleyici) this._izleyici.disconnect();
+    if (this._disariDokunma) document.removeEventListener('pointerdown', this._disariDokunma, true);
     for (var ad in this._isleyiciler) this.svg.removeEventListener(ad, this._isleyiciler[ad]);
     this.off();
     this._kok.textContent = '';            // gölge kökü kaldırılamaz, içi boşaltılır
@@ -857,7 +1380,8 @@
     this._gecmis = [];
     this._bekleyen = [];
     this.view = this.svg = this._kok = this._katman = this._sekiller = this._etiketler =
-      this._geriDugme = this._ileti = this._izleyici = null;
+      this._geriDugme = this._ileti = this._izleyici = this._cerceveler = this._desenler =
+      this._lejant = this._ipucu = null;
   };
 
   // ---- Dışa açılan arayüz ----------------------------------------------------
