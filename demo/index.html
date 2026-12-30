@@ -24,6 +24,14 @@
         .atif { position: sticky; bottom: 0; z-index: 10; margin-top: 40px; padding: 6px 0; background: #fff; border-top: 1px solid #ddd; font-size: 12px; color: #555; }
         .atif a { color: #1f5f99; }
 
+        .veri-duzeni { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
+        .secim-paneli { padding: 12px; background: #f6f6f6; border: 1px solid #e2e2e2; border-radius: 4px; font-size: 14px; }
+        .secim-paneli dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+        .secim-paneli dd { margin: 0; font-weight: bold; }
+        pre + h3 { margin-top: 28px; }
+        #harita8 { max-width: 820px; }
+        @media (max-width: 800px) { .veri-duzeni { grid-template-columns: minmax(0, 1fr); } }
+
         /* Hazır geri düğmesi gölge kökün içindedir; dışarıdan ::part ile biçimlenir */
         #harita3::part(geri) { background: #1f5f99; border-color: #1f5f99; color: #fff; }
     </style>
@@ -130,6 +138,51 @@ map6.set(map6.get().map(function (il) {
 }));</code></pre>
     </section>
 
+    <section>
+        <h2>6. Veri katmanı</h2>
+        <p class="not"><b>Örnek veri:</b> A, B ve C kategorileri ile bütün sayılar uydurmadır; hiçbir gerçek sonucu ya da istatistiği göstermez.</p>
+        <h3>Kategori haritası</h3>
+        <p>Renk kategoriyi, rengin koyuluğu farkı gösterir; desenler renkleri ayırt edemeyenler içindir. Bir ili tıklayarak seçin. “Veriyi güncelle” değerlerin bir bölümünü değiştirir; değişen iller kısa süre yanıp söner.</p>
+        <div class="arac-cubugu">
+            <button type="button" id="btnGuncelle">Veriyi güncelle</button>
+            <button type="button" id="btnDesen" aria-pressed="false">Desenler</button>
+            <button type="button" id="btnVeriSil">Veriyi kaldır</button>
+        </div>
+        <div class="veri-duzeni">
+            <div id="harita7"></div>
+            <div class="secim-paneli" id="secimPaneli" aria-live="polite">Bir il seçin.</div>
+        </div>
+<pre><code>var map7 = TurkiyeHaritasi.create('#harita7', {
+    values: { '6': { value: 'A', fark: 12 }, '34': { value: 'B', fark: 3 } /* … */ },
+    rule: {
+        type: 'category',
+        colors: { A: '#2a78d6', B: '#eb6834', C: '#1baf7a' },
+        intensity: { field: 'fark', title: 'Fark (puan)', domain: [0, 40], min: 0.35 },
+        noDataPattern: 'cizgi',
+        flash: true
+    },
+    legend: { title: 'Örnek kategoriler', position: 'below', format: function (v) { return 'Kategori ' + v; } },
+    tooltip: true,
+    selectable: true,
+    hoverMode: 'outline',
+    hoverColor: '#111'
+});
+map7.on('select', function (secili) { panelYaz(secili[0]); });
+
+map7.data(yeniDegerler);        // kural aynı kalır, renkler yumuşak geçer</code></pre>
+
+        <h3>Sayısal ölçek, tek ilin ilçeleri (Ankara)</h3>
+        <div id="harita8"></div>
+<pre><code>TurkiyeHaritasi.create('#harita8', {
+    il: '6',
+    values: [{ code: '6-cankaya', value: 71 } /* … */],
+    rule: { type: 'scale', domain: [0, 100], colors: ['#e8f1fa', '#5a9fd4'], steps: 5 },
+    legend: { title: 'Örnek gösterge', position: 'top-right' },
+    tooltip: function (ilce) { return ilce.name + ': ' + (ilce.value == null ? 'veri yok' : ilce.value); },
+    hoverMode: 'brighten'
+});</code></pre>
+    </section>
+
     <footer class="atif">
         Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları (ODbL) ·
         Çizim: <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_administrative_divisions_of_Turkey.svg">Maximilian Dörrbecker (Chumwa), Wikimedia Commons</a> ·
@@ -211,6 +264,73 @@ map6.set(map6.get().map(function (il) {
             kutu.style.background = renk;
             li.append(kutu, (i * 20) + '–' + (i * 20 + 19));
             document.getElementById('lejant').appendChild(li);
+        });
+
+        // 6. Veri katmanı (uydurma değerler; "tur" arttıkça bir bölümü değişir)
+        var tur = 0;
+        function ornekSatirlar() {
+            var satirlar = {};
+            for (var kod = 1; kod <= 81; kod++) {
+                if (kod % 20 === 7) continue;                       // birkaç il verisiz kalsın
+                var kayma = (kod + tur) % 4 === 0 ? tur : 0;
+                satirlar[kod] = { value: 'ABC'[(kod * 7 + (kod >> 2) + kayma) % 3], fark: (kod * 13 + kayma * 9) % 41 };
+            }
+            return satirlar;
+        }
+
+        var map7 = TurkiyeHaritasi.create('#harita7', {
+            values: ornekSatirlar(),
+            rule: {
+                type: 'category',
+                colors: { A: '#2a78d6', B: '#eb6834', C: '#1baf7a' },
+                intensity: { field: 'fark', title: 'Fark (puan)', domain: [0, 40], min: 0.35 },
+                noDataPattern: 'cizgi',
+                flash: true
+            },
+            legend: { title: 'Örnek kategoriler', position: 'below', format: function (v) { return 'Kategori ' + v; } },
+            tooltip: true,
+            selectable: true,
+            hoverMode: 'outline',
+            hoverColor: '#111'
+        });
+
+        function panelYaz(il) {
+            var panel = document.getElementById('secimPaneli');
+            panel.textContent = il ? '' : 'Bir il seçin.';
+            if (!il) return;
+            var liste = document.createElement('dl');
+            [['İl', il.name], ['Plaka', il.code], ['Kategori', il.value || 'veri yok'], ['Fark', il.datum ? il.datum.fark + ' puan' : '—']].forEach(function (satir) {
+                liste.appendChild(document.createElement('dt')).textContent = satir[0];
+                liste.appendChild(document.createElement('dd')).textContent = satir[1];
+            });
+            panel.appendChild(liste);
+        }
+        map7.on('select', function (secili) { panelYaz(secili[0]); });
+
+        document.getElementById('btnGuncelle').addEventListener('click', function () {
+            tur++;
+            map7.data(ornekSatirlar());
+            panelYaz(map7.selected()[0]);                           // seçim korunur, değeri yenilenir
+        });
+        document.getElementById('btnVeriSil').addEventListener('click', function () {
+            map7.data(null);
+            panelYaz(map7.selected()[0]);
+        });
+        document.getElementById('btnDesen').addEventListener('click', function () {
+            var acik = this.getAttribute('aria-pressed') !== 'true';
+            this.setAttribute('aria-pressed', acik);
+            map7.data(map7.data().length ? map7.data() : null, { patterns: acik ? { A: 'cizgi', B: 'nokta', C: 'kare' } : null });
+        });
+
+        var map8 = TurkiyeHaritasi.create('#harita8', {
+            il: '6',
+            rule: { type: 'scale', domain: [0, 100], colors: ['#e8f1fa', '#5a9fd4'], steps: 5 },
+            legend: { title: 'Örnek gösterge', position: 'top-right' },
+            tooltip: function (ilce) { return ilce.name + ': ' + (ilce.value == null ? 'veri yok' : ilce.value); },
+            hoverMode: 'brighten'
+        });
+        map8.ready.then(function () {                               // ilçe kodları veri yüklenince belli olur
+            map8.data(map8.get().map(function (ilce, i) { return { code: ilce.code, value: (i * 37 + 11) % 100 }; }).slice(1));
         });
     </script>
 </body>
