@@ -43,7 +43,7 @@ Aşağıdakilere yalnızca karşılaştırma için bakıldı, hiçbir şey kopya
 
 ## Lisans
 
-- **Kütüphane kodu** (`kutuphane/`, `araclar/` ve `demo/`) MIT lisansı altındadır; bkz. `LICENSE`.
+- **Kütüphane kodu** (`kutuphane/`, `araclar/`, `demo/` ve `ornekler/`) MIT lisansı altındadır; bkz. `LICENSE`.
 - **`veri/` altındaki harita verisi** MIT kapsamında değildir; MIT lisansı bu veriyi kapsamaz ve yeniden lisanslamaz. Veri, Maximilian Dörrbecker (Chumwa) tarafından çizilen ve ODbL ile sunulan OpenStreetMap bilgisi içeren Wikimedia Commons haritasından türetilmiştir. Kullanımı kaynağın koşullarına tabidir ve yukarıdaki atıf satırları gösterilmelidir.
 
 Ticari ya da kapalı kaynaklı dağıtımdan önce harita çizerinin koşulları netleştirilmeli, gerekirse hukuki danışmanlık alınmalıdır.

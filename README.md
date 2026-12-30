@@ -21,7 +21,14 @@ Sürüm: 0.3.0 ([değişiklikler](DEGISIKLIKLER.md)). Genel nesnenin adı `Turki
 
 Harita, konduğu öğenin genişliğini doldurur; yüksekliği kendisi ayarlar. Sayfanın UTF-8 olması gerekir (Türkçe harfler için).
 
-Çalışan örnekler: [canlı demo](https://murmor1.github.io/turkiye-haritasi/demo/) ya da [demo/index.html](demo/index.html) (indirilen kopyada dosyaya çift tıklamak yeterli).
+Bütün özellikler bir arada: [canlı demo](https://murmor1.github.io/turkiye-haritasi/demo/) ya da [demo/index.html](demo/index.html) (indirilen kopyada dosyaya çift tıklamak yeterli).
+
+## Örnekler
+
+Her biri tek HTML dosyasıdır, kullandığı kodu altında gösterir. Hepsi: [canlı](https://murmor1.github.io/turkiye-haritasi/ornekler/), [ornekler/index.html](ornekler/index.html).
+
+- **Tek il panosu** ([canlı](https://murmor1.github.io/turkiye-haritasi/ornekler/tek-il.html), [dosya](ornekler/tek-il.html)): bir ilin ilçelerini uydurma değerlere göre boyar; harita, kart ve sıralı tablo birlikte seçilir, il adreste kalır (`#il=35`).
+- **İl / ilçe seçici** ([canlı](https://murmor1.github.io/turkiye-haritasi/ornekler/il-ilce-secici.html), [dosya](ornekler/il-ilce-secici.html)): adres formu için, haritayla birbirini izleyen iki liste.
 
 ## Kopyalanacak dosyalar
 
@@ -403,5 +410,5 @@ map.set({ code: '34', label: { text: 'İSTANBUL', color: 'navy' } });
 
 ## Lisans
 
-- Kütüphane kodu (`kutuphane/`, `araclar/` ve `demo/`): MIT lisansı, bkz. [LICENSE](LICENSE).
+- Kütüphane kodu (`kutuphane/`, `araclar/`, `demo/` ve `ornekler/`): MIT lisansı, bkz. [LICENSE](LICENSE).
 - Harita verisi (`veri/`) ve ondan `araclar/grup-uret.js` ile üretilen dosyalar: MIT kapsamında değildir; kaynağının koşullarına tabidir ve atıf satırlarının gösterilmesi gerekir. Kaynak ve atıf bilgisi: [LISANS-ATIF.md](LISANS-ATIF.md). Demo sayfası atıf satırını gösterir; haritayı gömen siteler de göstermelidir (bkz. [LISANS-ATIF.md](LISANS-ATIF.md)).

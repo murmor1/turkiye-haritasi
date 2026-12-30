@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## Yayımlanmamış
+
+- Örnek sayfalar (`ornekler/`): tek il panosu, il / ilçe seçici. Kütüphane değişmedi.
+
 ## 0.3.0 — 30.12.2026
 
 Eski sayfalar değiştirilmeden çalışır; yeni özellikler siz kullanmadıkça bir şeyi değiştirmez.
