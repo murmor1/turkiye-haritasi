@@ -21,6 +21,8 @@
         .lejant { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
         .lejant i { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; border: 1px solid #888; }
         .not { padding: 8px 12px; background: #fff6da; border: 1px solid #e8d48a; border-radius: 4px; }
+        .atif { position: sticky; bottom: 0; z-index: 10; margin-top: 40px; padding: 6px 0; background: #fff; border-top: 1px solid #ddd; font-size: 12px; color: #555; }
+        .atif a { color: #1f5f99; }
 
         /* Hazır geri düğmesi gölge kökün içindedir; dışarıdan ::part ile biçimlenir */
         #harita3::part(geri) { background: #1f5f99; border-color: #1f5f99; color: #fff; }
@@ -28,7 +30,7 @@
 </head>
 <body>
     <h1>Türkiye Haritası — Demo</h1>
-    <p>Sayfa yalnızca kütüphaneyi ve <code>iller.js</code> dosyasını ekler. İlçe ve bölge verisini, gerektiğinde kütüphane kendisi yükler.</p>
+    <p>Sayfa yalnızca kütüphaneyi ve <code>iller.js</code> dosyasını ekler. İlçe ve bölge verisini, gerektiğinde kütüphane kendisi yükler. Kaynak kod: <a href="https://github.com/murmor1/turkiye-haritasi">GitHub deposu</a></p>
 
     <section>
         <h2>1. İl haritası</h2>
@@ -127,6 +129,12 @@ map6.set(map6.get().map(function (il) {
     };
 }));</code></pre>
     </section>
+
+    <footer class="atif">
+        Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları (ODbL) ·
+        Çizim: <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_administrative_divisions_of_Turkey.svg">Maximilian Dörrbecker (Chumwa), Wikimedia Commons</a> ·
+        Ayrıntı: <a href="https://github.com/murmor1/turkiye-haritasi/blob/main/LISANS-ATIF.md">LISANS-ATIF.md</a>
+    </footer>
 
     <!-- Sunucu gerekmez. ilceler.js ve bolgeler.js bilerek eklenmedi: kütüphane kendisi yükler -->
     <script src="../kutuphane/turkiye-haritasi.js"></script>

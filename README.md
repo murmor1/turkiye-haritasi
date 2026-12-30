@@ -3,6 +3,8 @@
 Web sayfasına gömülen, etkileşimli SVG Türkiye haritası kütüphanesi: bölge, il ve ilçe seviyelerinde çizer, üzerine gelinen yeri vurgular, tıklamayı bildirir.
 Tek bir JavaScript dosyası ile üç veri dosyasından oluşur; başka kütüphaneye, derlemeye ya da sunucuya ihtiyaç duymaz.
 
+**Canlı demo:** https://murmor1.github.io/turkiye-haritasi/demo/
+
 Sürüm: 0.2.0. Genel nesnenin adı `TurkiyeHaritasi` (çalışma adı).
 
 ## Hızlı başlangıç
@@ -19,7 +21,7 @@ Sürüm: 0.2.0. Genel nesnenin adı `TurkiyeHaritasi` (çalışma adı).
 
 Harita, konduğu öğenin genişliğini doldurur; yüksekliği kendisi ayarlar. Sayfanın UTF-8 olması gerekir (Türkçe harfler için).
 
-Çalışan örnekler: `demo/index.html` (çift tıklamak yeterli).
+Çalışan örnekler: [canlı demo](https://murmor1.github.io/turkiye-haritasi/demo/) ya da [demo/index.html](demo/index.html) (indirilen kopyada dosyaya çift tıklamak yeterli).
 
 ## Kopyalanacak dosyalar
 
@@ -259,4 +261,4 @@ map.set({ code: '34', label: { text: 'İSTANBUL', color: 'navy' } });
 ## Lisans
 
 - Kütüphane kodu (`kutuphane/` ve `demo/`): MIT lisansı, bkz. [LICENSE](LICENSE).
-- Harita verisi (`veri/`): MIT kapsamında değildir; kaynağının koşullarına tabidir ve atıf satırlarının gösterilmesi gerekir. Kaynak ve atıf bilgisi: [LISANS-ATIF.md](LISANS-ATIF.md).
+- Harita verisi (`veri/`): MIT kapsamında değildir; kaynağının koşullarına tabidir ve atıf satırlarının gösterilmesi gerekir. Kaynak ve atıf bilgisi: [LISANS-ATIF.md](LISANS-ATIF.md). Demo sayfası atıf satırını gösterir; haritayı gömen siteler de göstermelidir (bkz. [LISANS-ATIF.md](LISANS-ATIF.md)).

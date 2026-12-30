@@ -1,4 +1,4 @@
-/* Türkiye ilçe sınırları — varyant: orta (sadeleştirme toleransı 2.0 birim, 1 ondalık). araclar/sadelestir betikleriyle veri/calisma/ilceler.json dosyasından üretildi. Elle düzenlemeyin. */
+/* Türkiye ilçe sınırları — 973 ilçe, ayrıntı düzeyi: orta. Kaynak: Wikimedia Commons haritası, M. Dörrbecker (Chumwa) / © OpenStreetMap katkıcıları (ODbL); bkz. LISANS-ATIF.md. Otomatik üretilmiştir, elle düzenlemeyin. */
 (window.TurkiyeHaritasiVeri = window.TurkiyeHaritasiVeri || {}).ilceler = {
 "level":"ilce",
 "viewBox":"-32.088 -39.87 5117.533 2259.092",
