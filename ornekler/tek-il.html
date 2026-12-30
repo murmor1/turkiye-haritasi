@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tek il panosu — Türkiye Haritası örnekleri</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 16px auto; padding: 0 16px; max-width: 1200px; color: #222; line-height: 1.45; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 18px; margin: 32px 0 4px; }
+        p { margin: 0 0 12px; max-width: 75ch; }
+        a { color: #1f5f99; }
+        nav { margin-bottom: 16px; font-size: 14px; }
+        select { font: inherit; padding: 6px 8px; max-width: 100%; }
+        code { overflow-wrap: anywhere; }
+        pre { background: #f6f6f6; border: 1px solid #e2e2e2; border-radius: 4px; padding: 12px; margin: 12px 0 0; overflow-x: auto; font-size: 13px; }
+        pre code { overflow-wrap: normal; }
+        .not { padding: 8px 12px; background: #fff6da; border: 1px solid #e8d48a; border-radius: 4px; }
+        .arac-cubugu { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+        .atif { position: sticky; bottom: 0; z-index: 10; margin-top: 40px; padding: 6px 0; background: #fff; border-top: 1px solid #ddd; font-size: 12px; color: #555; }
+
+        .pano { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+        .kart { min-height: 114px; box-sizing: border-box; padding: 12px; margin-bottom: 12px; background: #f6f6f6; border: 1px solid #e2e2e2; border-radius: 4px; font-size: 14px; }
+        .kart dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; }
+        .kart dd { margin: 0; font-weight: bold; overflow-wrap: anywhere; }
+        .tablo { position: relative; max-height: 420px; overflow-y: auto; border: 1px solid #e2e2e2; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { position: sticky; top: 0; background: #f0f0f0; text-align: left; }
+        th, td { padding: 5px 10px; }
+        th:not(:nth-child(2)), td:not(:nth-child(2)) { width: 1%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        td { border-top: 1px solid #eee; }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #f3f7fb; }
+        tbody tr.secili { background: #1f5f99; color: #fff; }
+        td button { all: unset; cursor: pointer; }
+        td button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+        td i { display: inline-block; width: 12px; height: 12px; margin-left: 8px; vertical-align: -1px; border: 1px solid #888; }
+        @media (max-width: 800px) { .pano { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html">← Örnekler</a> · <a href="../demo/index.html">Özellik turu</a> · <a href="https://github.com/murmor1/turkiye-haritasi">GitHub deposu</a></nav>
+    <h1>Tek il panosu</h1>
+    <p>Seçilen ilin yalnızca ilçelerini gösterir. Haritada ya da tabloda bir ilçeye tıklayın; ikisi birlikte seçilir. Seçilen il adres satırında kalır (<code>#il=35</code>), bağlantıyı paylaşırsanız aynı il açılır.</p>
+    <p class="not"><b>Örnek veri — uydurmadır.</b> Değerler sayfada üretilir, hiçbir gerçek istatistiği göstermez.</p>
+
+    <div class="arac-cubugu">
+        <label for="ilSecici">İl:</label>
+        <select id="ilSecici" autocomplete="off"></select>
+        <span id="ozet"></span>
+    </div>
+    <div class="pano">
+        <div id="harita"></div>
+        <div>
+            <div class="kart" id="kart" aria-live="polite"></div>
+            <div class="tablo" id="tablo">
+                <table>
+                    <thead><tr><th scope="col">Sıra</th><th scope="col">İlçe</th><th scope="col">Değer</th></tr></thead>
+                    <tbody id="satirlar"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <h2>Kod</h2>
+    <p>Bu sayfada çalışan betiğin kendisidir. İl listesi için <code>iller.js</code> sayfaya eklenmiştir; ilçe verisini kütüphane yükler.</p>
+<pre><code id="kodJs"></code></pre>
+
+    <footer class="atif">
+        Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları (ODbL) ·
+        Çizim: <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_administrative_divisions_of_Turkey.svg">Maximilian Dörrbecker (Chumwa), Wikimedia Commons</a> ·
+        Ayrıntı: <a href="https://github.com/murmor1/turkiye-haritasi/blob/main/LISANS-ATIF.md">LISANS-ATIF.md</a>
+    </footer>
+
+    <script src="../kutuphane/turkiye-haritasi.js"></script>
+    <script src="../veri/iller.js"></script>
+    <script id="ornek">
+        function bul(id) { return document.getElementById(id); }
+
+        // İl listesi, Türkçe alfabe sırasıyla
+        var iller = TurkiyeHaritasiVeri.iller.items.slice();
+        iller.sort(function (a, b) { return a.name.localeCompare(b.name, 'tr'); });
+        iller.forEach(function (il) { bul('ilSecici').add(new Option(il.name + ' (' + il.code + ')', il.code)); });
+
+        // Adresteki il (#il=35); yoksa ya da geçersizse İzmir
+        function adrestekiIl() {
+            var m = /^#il=0?(\d+)$/.exec(location.hash);
+            return m && iller.some(function (il) { return il.code === m[1]; }) ? m[1] : '35';
+        }
+
+        var map = TurkiyeHaritasi.create('#harita', {
+            il: adrestekiIl(),                 // yalnızca bu ilin ilçeleri
+            legend: { title: 'Örnek gösterge', position: 'below' },
+            tooltip: function (ilce) { return ilce.name + ': ' + ilce.value; },
+            selectable: true,
+            hoverMode: 'brighten',
+            borderColor: '#fff',               // koyu mavide de görünen sınır
+            borderWidth: 1
+        });
+
+        // Uydurma değer: ilçe kodundan hesaplanır, hep aynı çıkar (0–100)
+        function ornekDeger(kod) {
+            var h = 7;
+            for (var i = 0; i < kod.length; i++) h = (h * 31 + kod.charCodeAt(i)) % 1000003;
+            return (h * 57) % 101;
+        }
+
+        map.ready.then(function () {
+            // Bütün ilçelerin değerleri bir kez verilir: { '35-cesme': 18, … }
+            var degerler = {};
+            TurkiyeHaritasiVeri.ilceler.items.forEach(function (ilce) { degerler[ilce.code] = ornekDeger(ilce.code); });
+            map.data(degerler, { type: 'scale', domain: [0, 100], colors: ['#d3e4f5', '#0d4a82'], steps: 5 });
+            iliYaz();
+        });
+
+        // İl değiştirme: liste adresi, adres haritayı değiştirir (tarayıcının geri düğmesi de çalışır)
+        bul('ilSecici').addEventListener('change', function () { location.hash = 'il=' + this.value; });
+        window.addEventListener('hashchange', function () { map.show({ level: 'ilce', il: adrestekiIl() }); });
+        map.on('viewchange', iliYaz);
+
+        // Tabloyu büyükten küçüğe yazar; eşit değerler aynı sırayı alır
+        var siralar = {};
+        function iliYaz() {
+            var ilceler = map.get().sort(function (a, b) { return b.value - a.value || a.name.localeCompare(b.name, 'tr'); });
+            bul('ilSecici').value = map.view.il;
+            bul('ozet').textContent = ilceler.length + ' ilçe';
+            bul('satirlar').textContent = '';
+            siralar = {};
+            ilceler.forEach(function (ilce, i) {
+                var ust = ilceler[i - 1];
+                siralar[ilce.code] = ust && ust.value === ilce.value ? siralar[ust.code] : i + 1;
+
+                var satir = bul('satirlar').insertRow(), ad = document.createElement('button'), renk = document.createElement('i');
+                satir.dataset.kod = ilce.code;
+                satir.insertCell().textContent = siralar[ilce.code];
+                ad.type = 'button';
+                ad.textContent = ilce.name;
+                satir.insertCell().append(ad);
+                renk.style.background = ilce.bgcolor;       // haritadaki renk
+                satir.insertCell().append(ilce.value, renk);
+            });
+            bul('tablo').scrollTop = 0;
+            secimiYaz();
+        }
+
+        // Seçim: tablo → harita. Harita → tablo ve kart "select" olayıyla gelir
+        bul('satirlar').addEventListener('click', function (e) { map.select(e.target.closest('tr').dataset.kod); });
+        map.on('select', secimiYaz);
+
+        function secimiYaz() {
+            var ilce = map.selected()[0];
+            Array.from(bul('satirlar').rows).forEach(function (satir) {
+                var secili = !!ilce && satir.dataset.kod === ilce.code;
+                satir.classList.toggle('secili', secili);
+                satir.querySelector('button').setAttribute('aria-pressed', secili);
+                if (secili) satiriGoster(satir);
+            });
+            bul('kart').textContent = ilce ? '' : 'Haritadan ya da tablodan bir ilçe seçin.';
+            if (!ilce) return;
+            var liste = document.createElement('dl');
+            [['İlçe', ilce.name], ['Kod', ilce.code], ['Değer', ilce.value], ['İl içindeki sıra', siralar[ilce.code] + ' / ' + map.get().length]].forEach(function (s) {
+                liste.appendChild(document.createElement('dt')).textContent = s[0];
+                liste.appendChild(document.createElement('dd')).textContent = s[1];
+            });
+            bul('kart').appendChild(liste);
+        }
+
+        // Yalnızca tablo kutusunu kaydırır, sayfayı değil
+        function satiriGoster(satir) {
+            var kutu = bul('tablo'), baslik = kutu.querySelector('thead').offsetHeight;
+            if (satir.offsetTop - baslik < kutu.scrollTop) kutu.scrollTop = satir.offsetTop - baslik;
+            else if (satir.offsetTop + satir.offsetHeight > kutu.scrollTop + kutu.clientHeight) {
+                kutu.scrollTop = satir.offsetTop + satir.offsetHeight - kutu.clientHeight;
+            }
+        }
+    </script>
+    <script>
+        // Kod kutusu, çalışan betiğin metninden doldurulur
+        document.getElementById('kodJs').textContent = document.getElementById('ornek').textContent.replace(/^ {8}/gm, '').trim();
+    </script>
+</body>
+</html>

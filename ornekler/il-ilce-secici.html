@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>İl / ilçe seçici — Türkiye Haritası örnekleri</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 16px auto; padding: 0 16px; max-width: 1200px; color: #222; line-height: 1.45; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 18px; margin: 32px 0 4px; }
+        h3 { font-size: 15px; margin: 20px 0 0; }
+        p { margin: 0 0 12px; max-width: 75ch; }
+        a { color: #1f5f99; }
+        nav { margin-bottom: 16px; font-size: 14px; }
+        pre { background: #f6f6f6; border: 1px solid #e2e2e2; border-radius: 4px; padding: 12px; margin: 12px 0 0; overflow-x: auto; font-size: 13px; }
+        .atif { position: sticky; bottom: 0; z-index: 10; margin-top: 40px; padding: 6px 0; background: #fff; border-top: 1px solid #ddd; font-size: 12px; color: #555; }
+
+        .secici { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
+        form label { display: block; margin-bottom: 4px; font-weight: bold; font-size: 14px; }
+        select { font: inherit; width: 100%; padding: 8px; margin-bottom: 12px; }
+        button { font: inherit; padding: 6px 14px; cursor: pointer; }
+        .yardim { font-size: 13px; color: #555; }
+        #sonuc { display: block; min-height: 1.4em; margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+        @media (max-width: 800px) { .secici { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html">← Örnekler</a> · <a href="../demo/index.html">Özellik turu</a> · <a href="https://github.com/murmor1/turkiye-haritasi">GitHub deposu</a></nav>
+    <h1>İl / ilçe seçici</h1>
+    <p>Adres formu için: ili ve ilçeyi listeden ya da haritadan seçin, ikisi birbirini izler. Haritada bir ile tıklayınca ilçeleri açılır. Telefonda küçük iller için listeyi kullanmak daha kolaydır.</p>
+
+    <div class="secici">
+        <div>
+<form id="adres" autocomplete="off">
+    <label for="ilSec">İl</label>
+    <select id="ilSec" name="plaka" required><option value="">İl seçin</option></select>
+    <input type="hidden" name="il">
+
+    <label for="ilceSec">İlçe</label>
+    <select id="ilceSec" name="ilceKodu" required><option value="">Önce il seçin</option></select>
+    <input type="hidden" name="ilce">
+
+    <button type="submit">Gönder</button>
+    <button type="button" id="temizle">Temizle</button>
+</form>
+            <p class="yardim" style="margin-top: 12px">Merkez ilçe, verideki adıyla ilin adını taşır (Kütahya ili, Kütahya ilçesi). Karışmasın diye listede “Merkez (Kütahya)” yazar; formdan verideki ad gider.</p>
+        </div>
+        <div id="harita"></div>
+    </div>
+
+    <h3>Formun göndereceği değerler</h3>
+    <pre><code id="deger"></code></pre>
+    <output id="sonuc" for="ilSec ilceSec"></output>
+
+    <h2>Kod</h2>
+    <p>Aşağıdakiler bu sayfada çalışan formun ve betiğin kendisidir. İl listesi için <code>iller.js</code> sayfaya eklenmiştir; ilçe verisini, ilk il seçilince kütüphane yükler.</p>
+<pre><code id="kodHtml"></code></pre>
+<pre><code id="kodJs"></code></pre>
+
+    <footer class="atif">
+        Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları (ODbL) ·
+        Çizim: <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_administrative_divisions_of_Turkey.svg">Maximilian Dörrbecker (Chumwa), Wikimedia Commons</a> ·
+        Ayrıntı: <a href="https://github.com/murmor1/turkiye-haritasi/blob/main/LISANS-ATIF.md">LISANS-ATIF.md</a>
+    </footer>
+
+    <script>
+        // Formun HTML'i, listeler doldurulmadan önce kod kutusuna yazılır
+        document.getElementById('kodHtml').textContent = document.getElementById('adres').outerHTML;
+    </script>
+    <script src="../kutuphane/turkiye-haritasi.js"></script>
+    <script src="../veri/iller.js"></script>
+    <script id="ornek">
+        var form = document.getElementById('adres');
+        var ilSec = form.elements.plaka, ilceSec = form.elements.ilceKodu;
+
+        // Seçenekleri Türkçe alfabe sırasıyla yazar; merkez ilçe en üstte durur
+        function doldur(liste, ilkYazi, kayitlar) {
+            liste.textContent = '';
+            liste.add(new Option(ilkYazi, ''));
+            kayitlar.sort(function (a, b) {
+                return (b.merkez ? 1 : 0) - (a.merkez ? 1 : 0) || a.name.localeCompare(b.name, 'tr');
+            }).forEach(function (k) {
+                liste.add(new Option(k.merkez ? 'Merkez (' + k.name + ')' : k.name, k.code));
+            });
+        }
+        doldur(ilSec, 'İl seçin', TurkiyeHaritasiVeri.iller.items.slice());
+
+        var map = TurkiyeHaritasi.create('#harita', {
+            drill: true,                       // ile tıklayınca ilçelerine iner
+            backButton: false,                 // dönüş "Temizle" ile
+            selectable: true,                  // ilçeye tıklayınca seçer
+            tooltip: true,
+            hoverColor: '#1f5f99'
+        });
+
+        // Form → harita
+        ilSec.addEventListener('change', function () {
+            if (ilSec.value) map.show({ level: 'ilce', il: ilSec.value });
+            else temizle();
+        });
+        ilceSec.addEventListener('change', function () { map.select(ilceSec.value || null); });
+        document.getElementById('temizle').addEventListener('click', temizle);
+
+        function temizle() {
+            map.select(null);
+            map.show({ level: 'il' });
+        }
+
+        // Harita → form. Görünüm ve seçim nereden değişirse değişsin form buradan güncellenir
+        map.on('viewchange', function (gorunum) {
+            var ilceler = gorunum.level === 'ilce' ? map.get() : [];
+            ilSec.value = gorunum.il || '';
+            doldur(ilceSec, gorunum.il ? 'İlçe seçin' : 'Önce il seçin', ilceler);
+            secimiYaz();
+        });
+        map.on('select', secimiYaz);
+
+        function secimiYaz() {
+            var ilce = map.selected()[0];
+            var il = TurkiyeHaritasiVeri.iller.items.find(function (k) { return k.code === ilSec.value; });
+            ilceSec.value = ilce ? ilce.code : '';
+            form.elements.il.value = il ? il.name : '';
+            form.elements.ilce.value = ilce ? ilce.name : '';
+            document.getElementById('deger').textContent = JSON.stringify(Object.fromEntries(new FormData(form)), null, 2);
+            document.getElementById('sonuc').textContent = '';
+        }
+        secimiYaz();
+
+        // Örnekte gönderim durdurulur; kendi formunuzda bu bölümü kaldırın
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            document.getElementById('sonuc').textContent = 'Örnek olduğu için gönderilmedi. Gidecek gövde: ' + new URLSearchParams(new FormData(form));
+        });
+    </script>
+    <script>
+        // Kod kutusu, çalışan betiğin metninden doldurulur
+        document.getElementById('kodJs').textContent = document.getElementById('ornek').textContent.replace(/^ {8}/gm, '').trim();
+    </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Türkiye Haritası — Örnekler</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 16px auto; padding: 0 16px; max-width: 1200px; color: #222; line-height: 1.45; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 18px; margin: 0 0 4px; }
+        p { margin: 0 0 12px; max-width: 75ch; }
+        a { color: #1f5f99; }
+        nav { margin-bottom: 16px; font-size: 14px; }
+        .kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; margin: 24px 0; padding: 0; list-style: none; }
+        .kartlar li { position: relative; padding: 16px; border: 1px solid #ddd; border-radius: 4px; }
+        .kartlar li:hover { border-color: #1f5f99; background: #f3f7fb; }
+        .kartlar p { margin: 0; }
+        .kartlar a::after { content: ''; position: absolute; inset: 0; }
+        .atif { position: sticky; bottom: 0; z-index: 10; margin-top: 40px; padding: 6px 0; background: #fff; border-top: 1px solid #ddd; font-size: 12px; color: #555; }
+    </style>
+</head>
+<body>
+    <nav><a href="../demo/index.html">Özellik turu</a> · <a href="https://github.com/murmor1/turkiye-haritasi">GitHub deposu</a></nav>
+    <h1>Türkiye Haritası — Örnekler</h1>
+    <p>Her örnek tek bir HTML dosyasıdır: çalışan haritayı, altında da kullandığı kodu gösterir. Kopyalayıp kendi sayfanıza uyarlayabilirsiniz. Kütüphanenin bütün özellikleri için <a href="../demo/index.html">özellik turuna</a> bakın.</p>
+
+    <ul class="kartlar">
+        <li>
+            <h2><a href="tek-il.html">Tek il panosu</a></h2>
+            <p>Bir ilin ilçelerini değerlerine göre boyar; harita ile sıralı tablo birlikte seçilir.</p>
+        </li>
+        <li>
+            <h2><a href="il-ilce-secici.html">İl / ilçe seçici</a></h2>
+            <p>Adres formu için birbirini izleyen iki liste ve harita.</p>
+        </li>
+    </ul>
+
+    <footer class="atif">
+        Harita verisi: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları (ODbL) ·
+        Çizim: <a href="https://commons.wikimedia.org/wiki/File:Map_of_the_administrative_divisions_of_Turkey.svg">Maximilian Dörrbecker (Chumwa), Wikimedia Commons</a> ·
+        Ayrıntı: <a href="https://github.com/murmor1/turkiye-haritasi/blob/main/LISANS-ATIF.md">LISANS-ATIF.md</a>
+    </footer>
+</body>
+</html>
