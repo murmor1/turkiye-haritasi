@@ -1,11 +1,11 @@
 # Türkiye Haritası
 
-Web sayfasına gömülen, etkileşimli SVG Türkiye haritası kütüphanesi: bölge, il ve ilçe seviyelerinde çizer, üzerine gelinen yeri vurgular, tıklamayı bildirir.
+Web sayfasına gömülen, etkileşimli SVG Türkiye haritası kütüphanesi: bölge, il ve ilçe seviyelerinde çizer, üzerine gelinen yeri vurgular, tıklamayı bildirir; verdiğiniz değerlere göre boyar, lejant ve ipucu gösterir.
 Tek bir JavaScript dosyası ile üç veri dosyasından oluşur; başka kütüphaneye, derlemeye ya da sunucuya ihtiyaç duymaz.
 
-**Canlı demo:** https://murmor1.github.io/turkiye-haritasi/demo/
+**Canlı demo:** [murmor1.github.io/turkiye-haritasi/demo](https://murmor1.github.io/turkiye-haritasi/demo/)
 
-Sürüm: 0.2.0. Genel nesnenin adı `TurkiyeHaritasi` (çalışma adı).
+Sürüm: 0.3.0 ([değişiklikler](DEGISIKLIKLER.md)). Genel nesnenin adı `TurkiyeHaritasi` (çalışma adı).
 
 ## Hızlı başlangıç
 
@@ -40,7 +40,7 @@ Veri başka yerdeyse `dataPath` verin (yol sayfaya göredir). Kütüphaneyi bir 
 - Veri dosyasını sayfaya kendiniz de ekleyebilirsiniz (`<script src="veri/iller.js"></script>`). O zaman harita `create()` içinde hemen çizilir, `get()` beklemeden çalışır.
 - Aynı dosyayı isteyen birden çok harita olsa da dosya bir kez yüklenir.
 
-Ayrıca `kutuphane/turkiye-haritasi.min.js` bulunur (19 KB, gzip ile yaklaşık 7 KB): aynı kütüphanenin küçültülmüş halidir, istenirse asıl dosyanın yerine eklenir.
+Ayrıca `kutuphane/turkiye-haritasi.min.js` bulunur (33 KB, gzip ile yaklaşık 12 KB): aynı kütüphanenin küçültülmüş halidir, istenirse asıl dosyanın yerine eklenir.
 
 ## Harita oluşturma
 
@@ -58,8 +58,9 @@ Aynı öğeye ikinci kez harita kurulursa öncekini kapatır.
 | `drill` | `true`/`false`/`'bolge'` | `false` | `true`: ile tıklayınca ilçelerine iner. `'bolge'`: bölge → il → ilçe (`level: 'bolge'` ile başlatın) |
 | `backButton` | `true`/`false`/metin | `true` | `drill` açıkken çıkan geri düğmesi; metin verilirse düğmenin yazısı olur (yoksa “← Geri”) |
 | `animation` | sayı | `450` | Görünüm geçişinin süresi (ms); `0` ya da `false` kapatır. İşletim sisteminde “hareketi azalt” açıksa geçiş yapılmaz |
-| `hoverColor` | renk/`false` | `'red'` | Üzerine gelinenin rengi; `false` vurguyu kapatır |
-| `hoverLabelColor` | renk | `'#fff'` | Üzerine gelinenin yazı rengi |
+| `hoverMode` | metin | `'color'` | Vurgu biçimi. `'color'`: `hoverColor` ile boyar; `'outline'`: `hoverColor` renginde çerçeve çizer; `'brighten'`: rengi açar, kenarı koyulaştırır. Son ikisinde veri rengi görünür kalır |
+| `hoverColor` | renk/`false` | `'red'` | Üzerine gelinenin (ya da çerçevesinin) rengi; `false` her kipte vurguyu kapatır |
+| `hoverLabelColor` | renk | `'#fff'` | Üzerine gelinenin yazı rengi; yalnızca `hoverMode: 'color'` |
 | `shadow` | `true`/`false` | `true` | Harita ve yazı gölgesi |
 | `labels` | `true`/`false` | `true` | Adlar yazılsın mı |
 | `minLabelPx` | sayı | `null` | Ekranda bundan küçük kalacak adlar gizlenir. `null`: bölge 4, il 4, ilçe 7 piksel |
@@ -76,7 +77,14 @@ Aynı öğeye ikinci kez harita kurulursa öncekini kapatır.
 | `keyboard` | `true`/`false` | `false` | Tab ile gezinme, Enter/Boşluk ile tıklama |
 | `dataPath` | metin | `null` | Veri klasörü; `null`: kütüphane dosyasına göre `../veri/` |
 | `data` | nesne | `null` | Dosya yerine kendi veriniz: `{viewBox, items}` ya da `{bolgeler, iller, ilceler}` |
-| `onClick`, `onEnter`, `onLeave` | fonksiyon | `null` | `click`, `enter`, `leave` olaylarının kısa yolu |
+| `values` | nesne/dizi | `null` | Kayıtlara bağlanacak değerler; `map.data(values, rule)` ile aynı (bkz. [Veri katmanı](#veri-katmanı)) |
+| `rule` | nesne | `null` | Değerlerin renk kuralı |
+| `dataTransition` | sayı | `300` | Değerler yenilenince renk geçişinin süresi (ms); `0` kapatır |
+| `legend` | `true`/`false`/nesne | `false` | Lejant; ayarları: `{position, title, format, otherLabel, noDataLabel}` |
+| `tooltip` | `true`/`false`/fonksiyon | `false` | İmleci izleyen ipucu; fonksiyon `(kayit)` alır, metin ya da Node döndürür |
+| `selectable` | `true`/`false`/`'multi'` | `false` | Tıklayınca seçme: `true` tek, `'multi'` çok kayıt |
+| `selectedStyle` | nesne | `null` | Seçim çerçevesi `{color, width}` (kalınlık ekran pikseli). `null`: `{color: '#111', width: 2.5}` |
+| `onClick`, `onEnter`, `onLeave`, `onSelect` | fonksiyon | `null` | `click`, `enter`, `leave`, `select` olaylarının kısa yolu |
 
 `TurkiyeHaritasi.defaults` bu varsayılanları tutar; değiştirirseniz sonra kurulan haritalar yeni değeri kullanır.
 `TurkiyeHaritasi.version` sürüm numarasıdır.
@@ -88,19 +96,22 @@ Aynı öğeye ikinci kez harita kurulursa öncekini kapatır.
 | `get()` | Ekrandaki bütün kayıtları dizi olarak verir |
 | `get(kod)` | Tek kayıt; ekranda yoksa `null` |
 | `set(kayit)` / `set([kayit, …])` | `code` ile gösterilen kayıtların yalnızca verilen alanlarını değiştirir |
-| `reset()` / `reset(kod)` | Ekrandaki kayıtları (ya da birini) ilk haline döndürür |
+| `reset()` / `reset(kod)` | Ekrandaki kayıtları (ya da birini) ilk haline döndürür; bağlı değerlerin rengi kalır |
+| `data(satirlar, kural)` | Değerleri kayıtlara bağlar ve boyar; `data(null)` kaldırır, `data()` ekrandaki seviyenin satırlarını verir |
+| `select(kod)` / `select([kod, …])` / `select(null)` | Seçimi değiştirir / kaldırır |
+| `selected()` | Ekrandaki seçili kayıtlar (her zaman dizi) |
 | `show({level, il, bolge})` | Başka görünüme geçer. Verilmeyen alan boş sayılır, önceki kapsam korunmaz |
 | `back()` | Önceki görünüme döner; önceki yoksa bir şey yapmaz |
 | `on(olay, f)` | Olay dinler |
 | `off(olay, f)` / `off(olay)` / `off()` | Bir işleyiciyi / olayın bütün işleyicilerini / hepsini kaldırır |
 | `destroy()` | Haritayı sayfadan kaldırır |
 
-`set`, `reset`, `show`, `back`, `on`, `off` harita nesnesini döndürür (zincirlenebilir).
+`set`, `reset`, `data` (satır verildiğinde), `select`, `show`, `back`, `on`, `off` harita nesnesini döndürür (zincirlenebilir).
 Özellikler: `map.ready` (ilk çizimde çözülen, veri yüklenemezse reddedilen Promise) ve `map.view` (ekrandaki görünüm `{level, il, bolge}`; ilk çizime kadar `null`).
 
 Bilinmesi gerekenler:
 
-- **Hazır olmadan:** Veri henüz yüklenmediyse `get()` boş dizi, `get(kod)` `null` döndürür; `set()` ise sıraya alınır ve ilk çizimde uygulanır. `get()` kullanacaksanız `map.ready.then(…)` içinde çağırın ya da veri dosyasını sayfaya kendiniz ekleyin.
+- **Hazır olmadan:** Veri henüz yüklenmediyse `get()` boş dizi, `get(kod)` `null` döndürür; `set()` ise sıraya alınır ve ilk çizimde uygulanır. `data()` ve `select()` de beklemeden çağrılabilir. `get()` kullanacaksanız `map.ready.then(…)` içinde çağırın ya da veri dosyasını sayfaya kendiniz ekleyin.
 - **`get()` kopya verir:** Dönen nesneyi değiştirmek haritayı değiştirmez; `set()` ile geri verin.
 - **`set()` yalnızca ekrandakilere işler:** Ekranda olmayan kodlar uyarı vermeden atlanır. Uygulanan değişiklikler seviye başına saklanır: başka görünüme geçip dönünce kaybolmaz. İlçeleri boyamak için o ilçeler ekrana geldikten sonra (`viewchange` olayında) `set()` çağırın.
 - **Kalınlıklar:** `borderwidth` ekran pikselidir; harita büyüyüp yakınlaşınca çizgi kalınlaşmaz.
@@ -113,12 +124,13 @@ Bilinmesi gerekenler:
 | `click` | `(kayit, domOlayi)` | Tıklama; `keyboard: true` ise Enter/Boşluk da |
 | `enter` | `(kayit, domOlayi)` | Fare üzerine geldi |
 | `leave` | `(kayit, domOlayi)` | Fare ayrıldı; görünüm değiştiği için ayrıldıysa `domOlayi` boştur |
+| `select` | `(kayitlar, domOlayi)` | Seçim değişti. `kayitlar` her zaman dizidir, seçim kalktıysa boştur; `select()` çağrısından geldiyse `domOlayi` boştur |
 | `viewchange` | `(gorunum)` | Görünüm değişti (ilk çizimde gelmez). Yeni kayıtlar hazırdır, geçiş hareketi sürüyor olabilir |
 | `ready` | `(harita)` | İlk çizim bitti |
 | `error` | `(hata)` | Veri dosyası yüklenemedi; aynı ileti haritanın üzerinde de görünür |
 
-- **İnmeyi engelleme:** `drill` açıkken önce `click` bildirilir, sonra alt seviyeye inilir. İşleyicide `domOlayi.preventDefault()` çağırırsanız inilmez.
-- **Dokunmatik ekran:** Yalnızca `click` gelir; `enter`/`leave` ve vurgu yoktur.
+- **İnmeyi engelleme:** `drill` açıkken önce `click` bildirilir, sonra alt seviyeye inilir. İşleyicide `domOlayi.preventDefault()` çağırırsanız inilmez (`selectable` açıksa kayıt bunun yerine seçilir).
+- **Dokunmatik ekran:** `click` (ve `selectable` açıksa `select`) gelir; `enter`/`leave` ve vurgu yoktur. İpucu dokununca açılır, harita dışına ya da haritanın boş yerine dokununca kapanır.
 
 ### Kayıt biçimi
 
@@ -144,6 +156,8 @@ Bilinmesi gerekenler:
 }
 ```
 
+`data()` ile satırı olan kayıtlarda iki alan daha bulunur: `value` (değer) ve `datum` (satırın bütün alanlarıyla kopyası).
+
 `set()` ile değişebilen alanlar: `bgcolor`, `borderwidth`, `bordercolor`, `display` ve `label` içindekiler. `fontsize`, `x`, `y` harita birimidir (haritanın tam genişliği yaklaşık 5117 birim); `x` yazının sol başı, `y` taban çizgisidir.
 
 ### Kodlar
@@ -161,6 +175,50 @@ map.ready.then(function () {
 });
 ```
 
+## Veri katmanı
+
+`map.data(satirlar, kural)` değerleri kodlarına göre kayıtlara bağlar, renkleri kurala göre kendisi hesaplar. Kurulurken vermek için `values` ve `rule` seçeneklerini kullanın.
+
+**Satırlar** üç biçimde verilebilir; ek alanlar saklanır, işleyicilere ve ipucuna `kayit.datum` içinde gelir:
+
+```js
+map.data({ '6': 12, '34': 40 }, kural);
+map.data({ '6': { value: 12, not: 'ek alan' } }, kural);
+map.data([{ code: '6', value: 12, not: 'ek alan' }], kural);
+```
+
+**Kural** alanları:
+
+| Alan | Tür | Anlamı |
+|---|---|---|
+| `type` | metin | `'category'` ya da `'scale'` |
+| `colors` | nesne/dizi | `category`: `{deger: renk}`; `scale`: en az iki renk, küçükten büyüğe |
+| `other` | renk | `category`: `colors` içinde olmayan değerler (varsayılan `'#ccc'`) |
+| `patterns` | nesne | `category`: `{deger: desen}`. Desenler: `'cizgi'`, `'ters-cizgi'`, `'kare'`, `'nokta'` |
+| `intensity` | nesne | `category`: `{field, domain, min, title}`. Rengi satırın `field` alanına göre açar: aralığın altında rengin `min` kadarı (varsayılan `0.35`), üstünde tamamı. Alan boşsa renk açılmaz. `title` lejantta yazar |
+| `domain` | dizi/`'auto'` | `scale` ve `intensity`: `[enAz, enCok]`; `'auto'` ya da boş: seviyenin bütün satırlarından bulunur. Dışındaki değerler uçtaki rengi alır |
+| `steps` | sayı/`null` | `scale`: eşit aralıklı basamak sayısı; boşsa sürekli |
+| `noDataColor`, `noDataPattern` | renk, desen | Satırı olmayan, değeri boş ya da (`scale`) sayı olmayan kayıtlar. Varsayılan `'#e4e4e4'`, desensiz |
+| `title`, `format` | metin, fonksiyon | Bu seviyenin lejant başlığı ve değer yazısı (`format(deger)`) |
+| `flash` | `true`/`false` | `category`: yenilemede kategorisi değişenler kısa süre yanıp söner |
+| `level` | metin | Verinin seviyesi; boşsa ekrandaki seviye |
+
+Bilinmesi gerekenler:
+
+- **Seviye başına ayrı veri:** İl ve ilçe verisi birlikte durur; inip çıkınca her seviye kendi verisi ve kuralıyla çizilir. Ekranda olmayan seviyeye `level` ile veri verebilirsiniz.
+- **Yenileme:** `type` içermeyen kural eskisini korur, yalnızca verilen alanları değiştirir: `map.data(yeniSatirlar)` yeterlidir. Satırların tamamı değişir, birleştirilmez. `data(null)` satırları kaldırır, kural kalır.
+- **Boş veri:** `data([])` bütün kayıtları “veri yok” görünümüne geçirir; `data(null)` ilk renklere döndürür.
+- **Öncelik:** ilk renk < veri rengi < veriden sonra `set()` ile verilen `bgcolor` (deseni de kaldırır). Bu `bgcolor`, `reset()` ya da o seviyeye yeni `data()` gelene kadar geçerlidir; `set()` ile verilen öbür alanlar kalır.
+- **Geçiş:** Renk geçişi ve `flash` yalnızca var olan veri yenilenince çalışır; işletim sisteminde “hareketi azalt” açıksa çalışmaz.
+- **Yazı rengi** veriye göre değişmez; koyu zemin kullanacaksanız `set()` ile `label: { color }` verin ya da açık renkler seçin.
+- **Hatalı kural** (bilinmeyen tür ya da desen; `scale` ve `intensity` için çözülemeyen renk) hata fırlatır; haritadaki veri değişmez.
+
+**Lejant** etkin kurala göre kendiliğinden kurulur; ekranda değeri olan kayıt yoksa gizlenir. `position`: `'bottom-left'` (varsayılan), `'bottom-right'`, `'top-left'`, `'top-right'` haritanın üzerine, `'below'` altına koyar. Türkiye genelinde köşedeki lejant kıyı illerini örter; orada ve dar ekranda `'below'` kullanın. `format(deger)` yazıları, `otherLabel` ve `noDataLabel` “Diğer” ile “Veri yok” yazılarını değiştirir. Kuraldaki `title` lejantınkinden önce gelir; `format` için lejantta `legend.format`, ipucunda kuraldaki `format` önce gelir, yoksa öbürü kullanılır.
+
+**İpucu** `true` ise adı ve varsa değeri yazar. Metinler HTML olarak değil düz metin olarak eklenir: veride HTML varsa çalışmaz, olduğu gibi görünür (`\n` satır başı yapar). Biçimli içerik için fonksiyondan bir DOM öğesi döndürün; onun içine koyduğunuz verinin güvenliği size aittir. `null` ya da boş metin döndürülürse ipucu çıkmaz.
+
+**Seçim** şekillerin üstüne çizilen bir çerçevedir, veri rengini kapatmaz. Seçili kayda yeniden tıklamak seçimi kaldırır. Veri yenilenince korunur ve seviye başına tutulur; yeni görünümde bulunmayan kayıtlar seçimden düşer. Görünüm değişince `select` olayı gelmez; `viewchange` içinde `selected()` okuyun. `drill` açıkken inilebilen seviyede tıklama iner, inilemeyen seviyede seçer; `preventDefault()` inmeyi engellerse kayıt seçilir, inilemeyen seviyede çağrılırsa seçme engellenir. `select()` yöntemi `selectable: false` iken de çalışır; `selectable: true` iken yalnızca ilk kodu seçer.
+
 ## Tarifler
 
 Örnekler sayfada `<div id="harita"></div>` olduğunu ve kütüphanenin eklendiğini varsayar.
@@ -173,6 +231,43 @@ var map = TurkiyeHaritasi.create('#harita', { colors: '#eeeeee' });
 map.set(Object.keys(satis).map(function (kod) {
   return { code: kod, bgcolor: satis[kod] > 200 ? '#0d4a82' : '#74add9', label: { color: '#fff' } };
 }));
+```
+
+**Kategoriye göre boyama** (renk kategoriyi, koyuluk farkı gösterir)
+
+```js
+var map = TurkiyeHaritasi.create('#harita', {
+  values: { '6': { value: 'A', fark: 12 }, '34': { value: 'B', fark: 3 }, '35': { value: 'A', fark: 30 } },
+  rule: {
+    type: 'category',
+    colors: { A: '#2a78d6', B: '#eb6834' },
+    intensity: { field: 'fark', title: 'Fark', domain: [0, 40] },
+    patterns: { B: 'nokta' }
+  },
+  legend: { title: 'Kategoriler', position: 'below' },
+  tooltip: true,
+  selectable: true,
+  hoverMode: 'outline',
+  onSelect: function (secili) { console.log(secili.length ? secili[0].name : 'seçim yok'); }
+});
+map.data({ '6': { value: 'B', fark: 5 } });   // güncelleme: satırların tamamı yenilenir, kural aynı kalır
+```
+
+**Sayıya göre boyama** (bir ilin ilçeleri)
+
+```js
+TurkiyeHaritasi.create('#harita', {
+  il: '35',
+  values: [{ code: '35-cesme', value: 18 }, { code: '35-bornova', value: 64 }, { code: '35-odemis', value: 41 }],
+  rule: {
+    type: 'scale', domain: [0, 100], colors: ['#e8f1fa', '#5a9fd4'], steps: 5,
+    noDataPattern: 'cizgi',
+    format: function (deger) { return '%' + deger; }
+  },
+  legend: { title: 'Oran', position: 'top-right' },
+  tooltip: function (ilce) { return ilce.name + (ilce.value == null ? '' : ': %' + ilce.value); },
+  hoverMode: 'brighten'
+});
 ```
 
 **Tek ilin ilçeleri**
@@ -224,7 +319,7 @@ map.set({ code: '34', label: { text: 'İSTANBUL', color: 'navy' } });
 </script>
 ```
 
-**Geri düğmesini biçimleme** — harita sayfanın CSS'inden yalıtılmıştır (Shadow DOM); geri düğmesine `::part(geri)`, yükleme/hata iletisine `::part(ileti)` ile ulaşılır.
+**Geri düğmesini biçimleme** — harita sayfanın CSS'inden yalıtılmıştır (Shadow DOM); geri düğmesine `::part(geri)`, yükleme/hata iletisine `::part(ileti)`, lejanta `::part(legend)`, ipucuna `::part(tooltip)` ile ulaşılır.
 
 ```html
 <style>
@@ -243,16 +338,20 @@ map.set({ code: '34', label: { text: 'İSTANBUL', color: 'navy' } });
 
 | Dosya | Boyut (bayt) | gzip ile yaklaşık |
 |---|---|---|
-| `kutuphane/turkiye-haritasi.js` | 37.764 | 12.260 |
-| `veri/bolgeler.js` | 59.347 | 22.651 |
-| `veri/iller.js` | 124.729 | 45.768 |
-| `veri/ilceler.js` | 402.070 | 138.719 |
+| `kutuphane/turkiye-haritasi.js` | 62.966 | 20.036 |
+| `kutuphane/turkiye-haritasi.min.js` | 32.997 | 11.851 |
+| `veri/bolgeler.js` | 59.385 | 22.714 |
+| `veri/iller.js` | 124.764 | 45.824 |
+| `veri/ilceler.js` | 402.109 | 138.997 |
 
 `veri/` altında “orta” ayrıntı düzeyi bulunur. Veriyi üreten araçlar bu depoya dahil değildir.
 
 ## Bilinen sınırlar
 
-- Yalnızca Chrome'da (ekransız kipte) denendi; Firefox, Safari, Edge ve gerçek telefonlarda denenmedi.
+- Yalnızca Chrome'da (ekransız kipte) denendi; Firefox, Safari, Edge ve gerçek telefonlarda denenmedi. Dokunma yalnızca Chrome'un dokunma benzetimiyle sınandı.
+- Lejant, ipucu ve desenler ekran okuyucuyla, yazdırmada ve CSS ile ölçeklenmiş (`transform: scale`) sayfalarda denenmedi.
+- İpucu klavyeyle gezinirken açılmaz (`keyboard: true` iken Enter ile seçme çalışır).
+- Türkiye geneli ilçe haritasında bütün ilçeler desenliyken veri geçişi yavaş makinelerde takılabilir; gerekirse `dataTransition: 0` verin.
 - Türkiye geneli ilçe haritasında ilçe adları, harita yaklaşık 1380 pikselden darken görünmez; daha genişte de yalnızca büyük ilçelerinki görünür. Tek ile inince ya da `minLabelPx` düşürülünce çıkar.
 - İl adları da harita yaklaşık 430 pikselden darken (telefonda dik ekran) görünmez.
 - “Marmara Bölgesi”, “Akdeniz Bölgesi” ve “Kahramanmaraş” yazılarının yeri kusurludur. `set()` ile `label: { x, y }` verilerek kaydırılabilir.
