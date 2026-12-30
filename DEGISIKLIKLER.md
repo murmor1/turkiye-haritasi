@@ -2,7 +2,7 @@
 
 ## 0.3.0 — 30.12.2026
 
-Eski sayfalar değiştirilmeden çalışır; yeni özelliklerin hepsi varsayılan olarak kapalıdır.
+Eski sayfalar değiştirilmeden çalışır; yeni özellikler siz kullanmadıkça bir şeyi değiştirmez.
 
 ### Eklenenler
 
@@ -14,6 +14,8 @@ Eski sayfalar değiştirilmeden çalışır; yeni özelliklerin hepsi varsayıla
 - **Seçim:** `selectable`, `selectedStyle`, `onSelect` seçenekleri, `map.select()`, `map.selected()`, `select` olayı.
 - **Vurgu biçimi:** `hoverMode: 'color' | 'outline' | 'brighten'`.
 - **Yumuşak yenileme:** `dataTransition` seçeneği ve kuralda `flash`.
+- **Kendi gruplarınız:** `groups` seçeneğiyle ilçelerden oluşan yeni seviyeler, `grup`/`grupSeviyesi` kapsamı, gruptan ilçeye inme; grup dosyasını üreten `araclar/grup-uret.js`.
+- **Okunur yazı rengi:** veriyle boyanan koyu zeminde yazı kendiliğinden beyaz olur (`autoLabelColor`).
 - Demoda “Veri katmanı” bölümü.
 
 ## 0.2.0 — 30.12.2026
