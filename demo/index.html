@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Türkiye Haritası — Demo</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 16px auto; padding: 0 16px; max-width: 1200px; color: #222; line-height: 1.45; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 18px; margin: 0 0 4px; }
+        h3 { font-size: 15px; margin: 0 0 8px; }
+        p { margin: 0 0 12px; max-width: 75ch; }
+        section { margin-top: 40px; padding-top: 24px; border-top: 1px solid #ddd; }
+        .arac-cubugu { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+        .bilgi { padding: 6px 10px; background: #f2f2f2; border-radius: 4px; min-width: 210px; }
+        button { font: inherit; padding: 6px 14px; cursor: pointer; }
+        button[aria-pressed="true"] { background: #1f5f99; color: #fff; border: 1px solid #1f5f99; border-radius: 4px; }
+        pre { background: #f6f6f6; border: 1px solid #e2e2e2; border-radius: 4px; padding: 12px; margin: 12px 0 0; overflow-x: auto; font-size: 13px; }
+        .ikili { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; }
+        .ikili > div { min-width: 0; }
+        .lejant { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+        .lejant i { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; border: 1px solid #888; }
+        .not { padding: 8px 12px; background: #fff6da; border: 1px solid #e8d48a; border-radius: 4px; }
+
+        /* Hazır geri düğmesi gölge kökün içindedir; dışarıdan ::part ile biçimlenir */
+        #harita3::part(geri) { background: #1f5f99; border-color: #1f5f99; color: #fff; }
+    </style>
+</head>
+<body>
+    <h1>Türkiye Haritası — Demo</h1>
+    <p>Sayfa yalnızca kütüphaneyi ve <code>iller.js</code> dosyasını ekler. İlçe ve bölge verisini, gerektiğinde kütüphane kendisi yükler.</p>
+
+    <section>
+        <h2>1. İl haritası</h2>
+        <p>Bir ilin üzerine gelin ya da tıklayın. TEST düğmesi bütün illeri <code>get()</code> ile okuyup <code>set()</code> ile boyar.</p>
+        <div class="arac-cubugu">
+            <button type="button" id="btnTest">TEST</button>
+            <button type="button" id="btnSifirla">Sıfırla</button>
+            <span class="bilgi">Tıklanan il: <b id="tiklanan">—</b></span>
+            <span class="bilgi">Üzerindeki il: <b id="uzerindeki">—</b></span>
+        </div>
+        <div id="harita1"></div>
+<pre><code>var map = TurkiyeHaritasi.create('#harita1', {
+    onClick: function (il) { yaz('tiklanan', il.code + ' — ' + il.name); }
+});
+map.on('enter', function (il) { yaz('uzerindeki', il.code + ' — ' + il.name); });
+map.on('leave', function () { yaz('uzerindeki', '—'); });
+
+map.set({ code: '6', bgcolor: 'yellow', label: { color: 'red' } });
+map.reset();</code></pre>
+    </section>
+
+    <section>
+        <h2>2. Seviye değiştirme</h2>
+        <p>Aynı harita <code>show()</code> ile bölge, il ve ilçe seviyeleri arasında geçer. Türkiye genelinde ilçe adları ekrana sığmadığı için gizlidir; ilçenin üzerinde beklerseniz adı ipucu olarak çıkar.</p>
+        <div class="arac-cubugu" id="seviyeler">
+            <button type="button" data-level="bolge">Bölge</button>
+            <button type="button" data-level="il" aria-pressed="true">İl</button>
+            <button type="button" data-level="ilce">İlçe</button>
+            <span class="bilgi">Üzerindeki: <b id="uzerindeki2">—</b></span>
+        </div>
+        <div id="harita2"></div>
+<pre><code>var map2 = TurkiyeHaritasi.create('#harita2', { level: 'il' });
+
+map2.show({ level: 'bolge' });
+map2.show({ level: 'ilce' });
+
+map2.on('viewchange', function (gorunum) { console.log(gorunum.level); });</code></pre>
+    </section>
+
+    <section>
+        <h2>3. İlden ilçeye inme</h2>
+        <p>Bir ile tıklayınca harita o ilin ilçelerine yaklaşır. Dönmek için haritadaki geri düğmesini kullanın.</p>
+        <div class="arac-cubugu">
+            <span class="bilgi">Görünüm: <b id="gorunum3">Türkiye, iller</b></span>
+            <span class="bilgi">Tıklanan: <b id="tiklanan3">—</b></span>
+        </div>
+        <div id="harita3"></div>
+<pre><code>var map3 = TurkiyeHaritasi.create('#harita3', {
+    drill: true,                       // 'bolge': bölge → il → ilçe
+    backButton: '← Türkiye'            // false: düğme yok, map3.back() ile dönülür
+});
+
+map3.on('click', function (kayit) { console.log(kayit.level, kayit.code, kayit.name); });</code></pre>
+    </section>
+
+    <section>
+        <h2>4. Tek il ve tek bölge</h2>
+        <p>Harita yalnızca istenen ilin ilçelerini ya da istenen bölgenin illerini gösterir ve çerçeveye sığar.</p>
+        <div class="ikili">
+            <div>
+                <h3>İzmir ilçeleri</h3>
+                <div id="harita4"></div>
+<pre><code>TurkiyeHaritasi.create('#harita4', {
+    level: 'ilce',
+    il: '35'
+});</code></pre>
+            </div>
+            <div>
+                <h3>Karadeniz illeri</h3>
+                <div id="harita5"></div>
+<pre><code>TurkiyeHaritasi.create('#harita5', {
+    level: 'il',
+    bolge: '6',
+    hoverColor: '#1b7f3b'
+});</code></pre>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>5. Haritada veri gösterme</h2>
+        <p class="not"><b>Örnek veri:</b> Değerler uydurmadır, hiçbir gerçek istatistiği göstermez.</p>
+        <div class="arac-cubugu">
+            <ul class="lejant" id="lejant"></ul>
+            <span class="bilgi">Üzerindeki: <b id="uzerindeki6">—</b></span>
+        </div>
+        <div id="harita6"></div>
+<pre><code>var map6 = TurkiyeHaritasi.create('#harita6', { hoverColor: '#e8710a' });
+
+map6.set(map6.get().map(function (il) {
+    var s = sinif(ornekDeger(il.code));          // 0–4
+    return {
+        code: il.code,
+        bgcolor: RENKLER[s],
+        label: { color: s &gt; 2 ? '#fff' : '#000' }
+    };
+}));</code></pre>
+    </section>
+
+    <!-- Sunucu gerekmez. ilceler.js ve bolgeler.js bilerek eklenmedi: kütüphane kendisi yükler -->
+    <script src="../kutuphane/turkiye-haritasi.js"></script>
+    <script src="../veri/iller.js"></script>
+    <script>
+        function yaz(id, metin) {
+            document.getElementById(id).textContent = metin;
+        }
+
+        // 1. İl haritası
+        var map = TurkiyeHaritasi.create('#harita1', {
+            onClick: function (il) { yaz('tiklanan', il.code + ' — ' + il.name); }
+        });
+        map.on('enter', function (il) { yaz('uzerindeki', il.code + ' — ' + il.name); });
+        map.on('leave', function () { yaz('uzerindeki', '—'); });
+
+        function setColor() {
+            var configs = map.get(); // kod verilmezse bütün iller döner
+
+            for (var x = 0; x < configs.length; x++) {
+                configs[x].bgcolor = '#5c9cca';
+                configs[x].borderwidth = 1;
+                configs[x].label.color = 'white';
+            }
+
+            map.set(configs);
+        }
+
+        document.getElementById('btnTest').addEventListener('click', setColor);
+        document.getElementById('btnSifirla').addEventListener('click', function () { map.reset(); });
+
+        // 2. Seviye değiştirme
+        var map2 = TurkiyeHaritasi.create('#harita2', { level: 'il' });
+        var dugmeler = document.querySelectorAll('#seviyeler button');
+        dugmeler.forEach(function (dugme) {
+            dugme.addEventListener('click', function () { map2.show({ level: dugme.dataset.level }); });
+        });
+        map2.on('viewchange', function (gorunum) {
+            dugmeler.forEach(function (d) { d.setAttribute('aria-pressed', d.dataset.level === gorunum.level); });
+        });
+        map2.on('enter', function (kayit) { yaz('uzerindeki2', kayit.code + ' — ' + kayit.name); });
+        map2.on('leave', function () { yaz('uzerindeki2', '—'); });
+
+        // 3. İlden ilçeye inme
+        var map3 = TurkiyeHaritasi.create('#harita3', { drill: true, backButton: '← Türkiye' });
+        var sonIl = '';
+        map3.on('click', function (kayit) {
+            if (kayit.level === 'il') sonIl = kayit.name;
+            yaz('tiklanan3', kayit.code + ' — ' + kayit.name);
+        });
+        map3.on('viewchange', function (gorunum) {
+            yaz('gorunum3', gorunum.level === 'il' ? 'Türkiye, iller' : sonIl + ', ' + map3.get().length + ' ilçe');
+        });
+
+        // 4. Tek il ve tek bölge
+        var map4 = TurkiyeHaritasi.create('#harita4', { level: 'ilce', il: '35' });
+        var map5 = TurkiyeHaritasi.create('#harita5', { level: 'il', bolge: '6', hoverColor: '#1b7f3b' });
+
+        // 5. Haritada veri gösterme (uydurma değerler, 0–99)
+        var RENKLER = ['#e8f1fa', '#b5d3ec', '#74add9', '#2f7dbb', '#0d4a82'];
+        function ornekDeger(kod) { return (Number(kod) * 37 + 11) % 100; }
+        function sinif(deger) { return Math.floor(deger / 20); }
+
+        var map6 = TurkiyeHaritasi.create('#harita6', { hoverColor: '#e8710a' });
+        map6.set(map6.get().map(function (il) {
+            var s = sinif(ornekDeger(il.code));
+            return { code: il.code, bgcolor: RENKLER[s], label: { color: s > 2 ? '#fff' : '#000' } };
+        }));
+        map6.on('enter', function (il) { yaz('uzerindeki6', il.name + ': ' + ornekDeger(il.code)); });
+        map6.on('leave', function () { yaz('uzerindeki6', '—'); });
+
+        RENKLER.forEach(function (renk, i) {
+            var li = document.createElement('li'), kutu = document.createElement('i');
+            kutu.style.background = renk;
+            li.append(kutu, (i * 20) + '–' + (i * 20 + 19));
+            document.getElementById('lejant').appendChild(li);
+        });
+    </script>
+</body>
+</html>
