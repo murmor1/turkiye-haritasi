@@ -37,12 +37,14 @@
     il: { veri: 'iller', sinir: 0.5, enAzEtiket: 4 },
     ilce: { veri: 'ilceler', sinir: 0.3, enAzEtiket: 7 }
   };
+  // "groups" seçeneğiyle eklenen seviyeler; veri anahtarı (ve dosya adı) seviyenin adıdır
+  var GRUP_SEVIYESI = { sinir: 0.5, enAzEtiket: 4, grup: true };
 
   var VARSAYILAN = {
-    level: 'il',               // 'bolge' | 'il' | 'ilce' (verilmez de il/bolge verilirse ondan çıkarılır)
+    level: 'il',               // 'bolge' | 'il' | 'ilce' | "groups" içindeki bir seviye (verilmez de il/bolge verilirse ondan çıkarılır)
     il: null,                  // '35' -> yalnızca o ilin ilçeleri
     bolge: null,               // '3'  -> yalnızca o bölgenin illeri ya da ilçeleri
-    drill: false,              // true: il -> ilçe, 'bolge': bölge -> il -> ilçe
+    drill: false,              // true: il -> ilçe (ve grup -> ilçe), 'bolge': bölge -> il -> ilçe
     backButton: true,          // drill açıkken geri düğmesi; false = yok, metin = düğme yazısı
     animation: 450,            // görünüm geçişi süresi (ms); 0 ya da false = kapalı
     hoverColor: 'red',         // üzerine gelinen kaydın rengi; false = vurgulama yok
@@ -60,9 +62,13 @@
     parentBorderColor: '#444',
     parentBorderWidth: 1,      // bölge sınırları bunun iki katıdır
     labelColor: '#000',
+    autoLabelColor: true,      // veriyle boyananda yazı okunmuyorsa siyah/beyaz yap; 'all' = set() ile boyananda da; false = kapalı
     keyboard: false,           // Tab ile gezinme, Enter/Boşluk ile tıklama
     dataPath: null,            // veri klasörü; null = kütüphane dosyasına göre ../veri/
     data: null,                // dosya yerine veri: {viewBox, items} ya da {bolgeler, iller, ilceler}
+    groups: null,              // kendi seviyeleriniz: veri dosyasının adı ya da {level, viewBox, items}; dizi olabilir
+    grup: null,                // yalnızca bu grubun ilçeleri
+    grupSeviyesi: null,        // grubun seviyesi; null = "groups" içindeki ilk seviye
     values: null,              // kayıtlara bağlanan değerler; map.data(values, rule) ile aynı
     rule: null,                // değerlerin renk kuralı; bkz. Harita.prototype.data
     dataTransition: 300,       // değerler yenilenince renk geçişi (ms); 0 = kapalı
@@ -202,17 +208,45 @@
     return soz;
   }
 
-  /** İstenen görünümü {level, il, bolge} biçimine getirir ve denetler. */
-  function gorunumYap(istek, ozelVeri) {
+  /** "groups" seçeneğini okur: hazır seviyelere eklenecek {seviye: {veri, sinir, enAzEtiket, grup, hazir}} */
+  function gruplariOku(istek) {
+    var sonuc = {};
+    [].concat(istek || []).forEach(function (g) {
+      var ad = typeof g === 'string' ? g : g && g.level;
+      if (!/^[\w-]+$/.test(ad || '') || SEVIYELER.hasOwnProperty(ad)) {
+        throw hata('"groups" için geçersiz seviye adı "' + ad + '". Harf, rakam, "-" ve "_" kullanın.');
+      }
+      if (typeof g !== 'string' && !veriGecerli(g)) {
+        throw hata('"' + ad + '" grubu geçersiz. {level, viewBox, items} bekleniyor (bkz. araclar/grup-uret.js).');
+      }
+      sonuc[ad] = Object.assign({ veri: ad, hazir: typeof g === 'string' ? null : g }, GRUP_SEVIYESI);
+    });
+    return sonuc;
+  }
+
+  /**
+   * İstenen görünümü {level, il, bolge} biçimine getirir ve denetler. Grup kapsamında
+   * grup ve grupSeviyesi de bulunur. seviyeler: haritanın bütün seviyeleri
+   */
+  function gorunumYap(istek, ozelVeri, seviyeler) {
+    var grup = istek.grup == null || istek.grup === '' ? null : String(istek.grup);
     var g = {
-      level: istek.level || (istek.il != null ? 'ilce' : 'il'),
+      level: istek.level || (istek.il != null || grup ? 'ilce' : 'il'),
       il: istek.il == null || istek.il === '' ? null : String(istek.il),
       bolge: istek.bolge == null || istek.bolge === '' ? null : String(istek.bolge)
     };
-    if (!Object.prototype.hasOwnProperty.call(SEVIYELER, g.level)) {
-      throw hata('bilinmeyen seviye "' + g.level + '". Geçerli seviyeler: ' + Object.keys(SEVIYELER).join(', ') + '.');
+    if (!Object.prototype.hasOwnProperty.call(seviyeler, g.level)) {
+      throw hata('bilinmeyen seviye "' + g.level + '". Geçerli seviyeler: ' + Object.keys(seviyeler).join(', ') + '.');
     }
-    if (g.il && g.level !== 'ilce') {
+    if (grup) {
+      g.grup = grup;
+      g.grupSeviyesi = istek.grupSeviyesi || Object.keys(seviyeler).find(function (s) { return seviyeler[s].grup; });
+      if (!seviyeler[g.grupSeviyesi] || !seviyeler[g.grupSeviyesi].grup) {
+        throw hata('"grup" kapsamı için seviyesi "groups" seçeneğinde tanımlı olmalı.');
+      }
+      if (g.level !== 'ilce') throw hata('"grup" kapsamı yalnızca level: "ilce" ile kullanılabilir.');
+    }
+    if (g.il && g.level !== 'ilce' && !seviyeler[g.level].grup) {
       throw hata('"il" kapsamı yalnızca level: "ilce" ile kullanılabilir.');
     }
     if (g.bolge && g.level === 'bolge') {
@@ -237,7 +271,8 @@
   }
 
   function ayniGorunum(a, b) {
-    return a.level === b.level && a.il === b.il && a.bolge === b.bolge;
+    return a.level === b.level && a.il === b.il && a.bolge === b.bolge &&
+      a.grup === b.grup && a.grupSeviyesi === b.grupSeviyesi;
   }
 
   /** Path verisinin sınır kutusu [x1,y1,x2,y2]; eğri içeren yollar için null. */
@@ -277,6 +312,12 @@
     return s;
   }
 
+  /** İlçe grubun içinde mi? Üyeler ilçe kodu ya da (bütün il için) plaka olabilir. */
+  function uyeMi(grup, ilce) {
+    var uyeler = [].concat(grup.members).map(String);
+    return uyeler.indexOf(String(ilce.code)) >= 0 || uyeler.indexOf(String(ilce.il)) >= 0;
+  }
+
   // ---- Veri katmanı: renk kuralı ----------------------------------------------
   function azHareket() {
     return !!global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -306,6 +347,29 @@
     var rgb = renkCoz(renk);
     if (!rgb) throw hata('renk çözülemedi: "' + renk + '".');
     return rgb;
+  }
+
+  // Göreli parlaklık (WCAG), 0–1
+  function parlaklik(rgb) {
+    var p = rgb.map(function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+  }
+
+  function karsitlik(renk, zemin) {
+    var a = renkCoz(renk), b = renkCoz(zemin);
+    if (!a || !b) return Infinity;         // çözülemeyen renge karışma
+    a = parlaklik(a) + 0.05;
+    b = parlaklik(b) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
+  }
+
+  // Zeminde okunan yazı rengi: istenen renk yetiyorsa o, yetmiyorsa siyah ya da beyazın iyisi
+  function okunanRenk(istenen, zemin) {
+    if (karsitlik(istenen, zemin) >= 4.5) return istenen;
+    return karsitlik('#000', zemin) >= karsitlik('#fff', zemin) ? '#000' : '#fff';
   }
 
   function karistir(a, b, t) {
@@ -359,9 +423,9 @@
   }
 
   /** Kuralı denetler, renkleri ve sayı aralıklarını önceden hesaplar. */
-  function kuralHazirla(kural, satirlar) {
+  function kuralHazirla(kural, satirlar, seviyeler) {
     var k = Object.assign({ noDataColor: '#e4e4e4', other: '#ccc' }, kural);
-    if (k.level != null && !SEVIYELER.hasOwnProperty(k.level)) throw hata('bilinmeyen seviye "' + k.level + '".');
+    if (k.level != null && !seviyeler.hasOwnProperty(k.level)) throw hata('bilinmeyen seviye "' + k.level + '".');
     if (k.type === 'scale') {
       if (!Array.isArray(k.colors) || k.colors.length < 2) throw hata('type: "scale" için "colors" en az iki renkli bir dizi olmalı.');
       k.renkler = k.colors.map(renkCozSart);
@@ -431,6 +495,7 @@
     if (d.il) s.il = d.il;
     if (d.bolge) s.bolge = d.bolge;
     if (d.merkez) s.merkez = true;
+    if (d.members) s.members = [].concat(d.members);
     if (satir) {
       s.value = satir.value;
       s.datum = Object.assign({}, satir);
@@ -441,14 +506,15 @@
   // ---- Harita ----------------------------------------------------------------
   function Harita(hedef, secenekler) {
     var o = this.options = Object.assign({}, VARSAYILAN, secenekler || {});
+    var seviyeler = this._seviyeler = Object.assign({}, SEVIYELER, gruplariOku(o.groups));
     var d = o.data;
     if (d && !veriGecerli(d) && !veriGecerli(d.bolgeler) && !veriGecerli(d.iller) && !veriGecerli(d.ilceler)) {
       throw hata('"data" seçeneği geçersiz. {viewBox, items} ya da {bolgeler, iller, ilceler} bekleniyor.');
     }
     // Seviye açıkça verilmediyse kapsamdan çıkar (il: '35' -> ilçeler)
     var ilk = gorunumYap({
-      level: secenekler && secenekler.level, il: o.il, bolge: o.bolge
-    }, d);
+      level: secenekler && secenekler.level, il: o.il, bolge: o.bolge, grup: o.grup, grupSeviyesi: o.grupSeviyesi
+    }, d, seviyeler);
     o.level = ilk.level;
     if (['color', 'outline', 'brighten'].indexOf(o.hoverMode) < 0) {
       throw hata('bilinmeyen hoverMode "' + o.hoverMode + '". Geçerli değerler: color, outline, brighten.');
@@ -458,7 +524,7 @@
       throw hata('bilinmeyen legend.position "' + lejant.position + '".');
     }
     var satirlar = o.values == null ? null : satirlariOku(o.values);
-    kuralHazirla(o.rule, satirlar);
+    kuralHazirla(o.rule, satirlar, seviyeler);
 
     // Önce doğrula; hata olursa sayfaya dokunulmasın
     if (!this._eksikler(ilk).length) this._sec(ilk);
@@ -469,18 +535,23 @@
     if (eski) eski.destroy();
     haritalar.set(kapsayici, this);
 
-    /** Ekrandaki görünüm {level, il, bolge}; ilk çizime kadar null */
+    /** Ekrandaki görünüm {level, il, bolge[, grup, grupSeviyesi]}; ilk çizime kadar null */
     this.view = null;
     this._kayitlar = new Map();            // kod -> { g, path, text, durum, ilk }
     this._dinleyiciler = {};
     this.off();
     this._ustunde = null;                  // imlecin altındaki kaydın kodu
     this._gecmis = [];                     // back() için önceki görünümler
-    this._degisiklikler = { bolge: {}, il: {}, ilce: {} };  // set() ile verilenler; görünüm değişince kaybolmaz
+    // Seviye başına tutulanlar; görünüm değişince kaybolmaz
+    this._degisiklikler = {};              // set() ile verilenler
+    this._katmanlar = {};                  // data() katmanı: verilen kural, hazırlanmış hali, kod -> satır
+    this._secili = {};                     // seçili kodlar
+    Object.keys(seviyeler).forEach(function (s) {
+      this._degisiklikler[s] = {};
+      this._katmanlar[s] = {};
+      this._secili[s] = [];
+    }, this);
     this._bekleyen = [];                   // hazır olmadan gelen set() çağrıları
-    // Seviye başına data() katmanı: verilen kural, hazırlanmış hali, kod -> satır
-    this._katmanlar = { bolge: {}, il: {}, ilce: {} };
-    this._secili = { bolge: [], il: [], ilce: [] };         // seviye başına seçili kodlar
     this._istenen = ilk;                   // son istenen görünüm; ilk çizimden önceki data()/select() buna işler
     this._istek = 0;                       // son görünüm isteğinin sırası; geciken yüklemeler elenir
 
@@ -504,7 +575,8 @@
 
   // ---- Veri ------------------------------------------------------------------
   Harita.prototype._veri = function (seviye) {
-    var d = this.options.data, anahtar = SEVIYELER[seviye].veri;
+    var d = this.options.data, anahtar = this._seviyeler[seviye].veri;
+    if (this._seviyeler[seviye].hazir) return this._seviyeler[seviye].hazir;
     if (d) {
       if (Array.isArray(d.items)) {
         if ((d.level || this.options.level) === seviye) return d;
@@ -520,16 +592,20 @@
   // renk ve kalın sınır için gereken üst seviyeler yüklenemezse onlarsız çizilir.
   Harita.prototype._eksikler = function (g) {
     var o = this.options, gerek = [g.level];
-    if (g.level === 'ilce' && (o.colors === 'original' || (o.parentBorders && !g.il))) gerek.push('il');
+    if (g.grup) gerek.push(g.grupSeviyesi);
+    if (g.level !== 'il' && g.level !== 'bolge' && (o.colors === 'original' || (o.parentBorders && !g.il))) gerek.push('il');
     if (g.level !== 'bolge' && (o.colors === 'bolge' || o.regionBorders)) gerek.push('bolge');
     return gerek.filter(function (s) { return !this._veri(s); }, this);
   };
 
   // Görünümün kapsamına giren kayıtlar; kapsam boşsa hata
   Harita.prototype._sec = function (g) {
+    var grup = g.grup && this._ustKayit(g.grupSeviyesi, g.grup);
+    if (g.grup && !grup) throw hata('"' + g.grupSeviyesi + '" seviyesinde "' + g.grup + '" kodlu grup yok.');
     var kayitlar = this._veri(g.level).items.filter(function (k) {
-      return (!g.il || String(k.il) === g.il) && (!g.bolge || String(k.bolge) === g.bolge);
+      return (!g.il || String(k.il) === g.il) && (!g.bolge || String(k.bolge) === g.bolge) && (!grup || uyeMi(grup, k));
     });
+    if (!kayitlar.length && grup) throw hata('"' + g.grup + '" grubunun bu kapsamda ilçesi yok.');
     if (!kayitlar.length && g.il) throw bilinmeyenKod('il', g.il);
     if (!kayitlar.length && g.bolge) throw bilinmeyenKod('bolge', g.bolge);
     return kayitlar;
@@ -543,11 +619,12 @@
   // ---- Görünüm değiştirme ----------------------------------------------------
   /**
    * show({level:'ilce', il:'35'}) — başka bir seviyeye/kapsama geçer.
+   * Grup kapsamı: show({level:'ilce', grup:'kod', grupSeviyesi:'seviye'}).
    * Verilmeyen alanlar boş sayılır (önceki kapsam korunmaz).
    */
   Harita.prototype.show = function (gorunum) {
     if (!this.svg) return this;
-    var g = gorunumYap(gorunum || {}, this.options.data);
+    var g = gorunumYap(gorunum || {}, this.options.data, this._seviyeler);
     if (this.view && ayniGorunum(g, this.view)) {
       this._istek++;                       // yüklenmekte olan başka görünüm varsa vazgeç
       this._iletiYaz('');
@@ -578,8 +655,8 @@
     this._iletiYaz('Harita yükleniyor…');
     var klasor = this.options.dataPath || VERI_KLASORU;
     Promise.all(eksik.map(function (s) {
-      var soz = dosyaYukle(klasor, SEVIYELER[s].veri);
-      return s === g.level ? soz : soz.catch(function (e) { console.warn(e.message); });
+      var soz = dosyaYukle(klasor, self._seviyeler[s].veri);
+      return s === g.level || s === g.grupSeviyesi ? soz : soz.catch(function (e) { console.warn(e.message); });
     })).then(function () {
       return self._gecerli(istek) ? self._sec(g) : null;
     }).then(function (kayitlar) {
@@ -635,7 +712,7 @@
   // sayfa zıplamasın diye çerçevenin oranı korunur. Türkiye geneli hep aynı kutudur.
   Harita.prototype._kutuHesapla = function (g, kayitlar, eskiKutu) {
     var tum = this._veri(g.level).viewBox.split(/[\s,]+/).map(Number);
-    if (!g.il && !g.bolge) return tum;
+    if (!g.il && !g.bolge && !g.grup) return tum;
     var k = [Infinity, Infinity, -Infinity, -Infinity], self = this;
     kayitlar.forEach(function (kayit) {
       var b = yolKutusu(kayit.d);
@@ -672,6 +749,7 @@
       this.svg.classList.remove('gecis');
       this._kutuAyarla(son);
       this._etiketleriAyarla();
+      this._desenleriAyarla(son);          // geçiş sürerken boyut değiştiyse ara ölçekte kalmasın
     };
     if (!sure || azHareket() || document.hidden) {
       this._gecisiBitir();
@@ -776,13 +854,13 @@
     var o = this.options, etiket = kayit.label || {}, renk = o.colors, ust;
     if (!renk || renk === 'original') {
       renk = kayit.fill;
-      if (!renk && g.level === 'ilce') renk = (ust = this._ustKayit('il', kayit.il)) && ust.fill;
+      if (!renk && g.level !== 'il' && g.level !== 'bolge') renk = (ust = this._ustKayit('il', kayit.il)) && ust.fill;
     } else if (renk === 'bolge') {
       ust = g.level === 'bolge' ? kayit : this._ustKayit('bolge', kayit.bolge);
       renk = ust && ust.fill;
     }
     // Tek il gösterilirken ilçe sınırları il haritasındaki kalınlıkta olsun
-    var sinir = g.il ? SEVIYELER.il.sinir : SEVIYELER[g.level].sinir;
+    var sinir = g.il || g.grup ? SEVIYELER.il.sinir : this._seviyeler[g.level].sinir;
     return {
       code: String(kayit.code),
       name: kayit.name,
@@ -790,6 +868,7 @@
       il: kayit.il,
       bolge: kayit.bolge,
       merkez: kayit.merkez,
+      members: kayit.members,
       bgcolor: renk || YEDEK_RENK,
       borderwidth: o.borderWidth == null ? sinir : o.borderWidth,
       bordercolor: o.borderColor,
@@ -833,25 +912,35 @@
       self._uygula(k, durum);
       self._boya(k);
       var degisiklik = self._degisiklikler[g.level][durum.code];
-      if (degisiklik) self._uygula(k, degisiklik);
+      if (degisiklik) {
+        self._uygula(k, degisiklik);
+        self._yaziRengi(k);
+      }
     });
 
-    if (g.level === 'ilce' && !g.il && o.parentBorders) this._sinirCiz(sinirlar, 'il', g, 1);
-    if (g.level !== 'bolge' && !g.il && o.regionBorders) this._sinirCiz(sinirlar, 'bolge', g, 2);
+    var tekIl = g.il || (g.grup && this._ustKayit(g.grupSeviyesi, g.grup).il != null);
+    if (g.level !== 'bolge' && g.level !== 'il' && !tekIl && o.parentBorders) this._sinirCiz(sinirlar, 'il', g, 1, kayitlar);
+    if (g.level !== 'bolge' && !tekIl && o.regionBorders) this._sinirCiz(sinirlar, 'bolge', g, 2, kayitlar);
 
     katman.appendChild(sekiller);
     katman.appendChild(sinirlar);
     katman.appendChild(etiketler);
     this.svg.appendChild(katman);
 
-    var kapsam = g.il ? this._ustKayit('il', g.il) : this._ustKayit('bolge', g.bolge);
+    var kapsam = g.grup ? this._ustKayit(g.grupSeviyesi, g.grup) : g.il ? this._ustKayit('il', g.il) : this._ustKayit('bolge', g.bolge);
     this.svg.setAttribute('aria-label', 'Türkiye haritası' + (kapsam ? ' — ' + kapsam.name : ''));
   };
 
-  Harita.prototype._sinirCiz = function (hedef, seviye, g, kat) {
-    var veri = this._veri(seviye), o = this.options;
+  Harita.prototype._sinirCiz = function (hedef, seviye, g, kat, kayitlar) {
+    var veri = this._veri(seviye), o = this.options, kodlar = null;
     if (!veri) return;
+    if (g.grup || this._seviyeler[g.level].grup) {
+      // Yalnızca ekranda parçası olanlar; birden çok ile yayılan grubun "il" alanı yoktur, sınırı çizilmez
+      kodlar = {};
+      kayitlar.forEach(function (k) { kodlar[k[seviye]] = true; });
+    }
     veri.items.forEach(function (k) {
+      if (kodlar && !kodlar[k.code]) return;
       if (g.bolge && String(seviye === 'il' ? k.bolge : k.code) !== g.bolge) return;
       hedef.appendChild(svgEl('path', {
         d: k.d, stroke: o.parentBorderColor, 'stroke-width': o.parentBorderWidth * kat
@@ -872,7 +961,8 @@
   Harita.prototype._uygula = function (k, yeni) {
     var i = k.ilk;
     var d = k.durum || (k.durum = {
-      code: i.code, name: i.name, level: i.level, il: i.il, bolge: i.bolge, merkez: i.merkez, label: {}
+      code: i.code, name: i.name, level: i.level, il: i.il, bolge: i.bolge, merkez: i.merkez,
+      members: i.members, label: {}
     });
     var p = k.path, t = k.text;
     if (var_mi(yeni, 'bgcolor')) {
@@ -905,8 +995,8 @@
     var genislik = this.svg && this.svg.parentNode.clientWidth;
     if (!genislik || !this.view) return;   // gizli kapsayıcı: görünür olunca ResizeObserver çağırır
     var o = this.options, g = this.view, olcek = genislik / this._kutu[2];
-    var enAz = o.minLabelPx == null ? SEVIYELER[g.level].enAzEtiket : o.minLabelPx;
-    var enCok = o.maxLabelPx == null ? (g.il || g.bolge ? 20 : Infinity) : o.maxLabelPx;
+    var enAz = o.minLabelPx == null ? this._seviyeler[g.level].enAzEtiket : o.minLabelPx;
+    var enCok = o.maxLabelPx == null ? (g.il || g.bolge || g.grup ? 20 : Infinity) : o.maxLabelPx;
     var gorunen = [];
     // Yazma / ölçme / yazma ayrı turlarda: tarayıcı yerleşimi her etikette yeniden hesaplamasın
     (kayitlar || this._kayitlar).forEach(function (k) {
@@ -959,6 +1049,7 @@
       if (!k) return;
       this._uygula(k, c);
       degisiklikler[k.ilk.code] = birlestir(degisiklikler[k.ilk.code], c);
+      this._yaziRengi(k);
       if (c.label) etiketi.push(k);
     }, this);
     if (etiketi.length) this._etiketleriAyarla(etiketi);
@@ -1004,7 +1095,7 @@
     var seviye = (kural && kural.level) || gorunen.level;
     var kat = this._katmanlar[seviye] || {}, eski = kat.satirlar, yeni = satirlariOku(satirlar);
     var ham = kural && kural.type ? kural : Object.assign({}, kat.ham, kural);
-    var hazir = kuralHazirla(ham, yeni);   // yanlış kuralda hata verir; eski katman bozulmadan kalır
+    var hazir = kuralHazirla(ham, yeni, this._seviyeler);   // yanlış kuralda hata verir; eski katman bozulmadan kalır
     kat.ham = ham;
     kat.kural = hazir;
     kat.satirlar = yeni;
@@ -1052,12 +1143,24 @@
     var kat = this._katmanlar[k.ilk.level], boyali = kat.satirlar && kat.kural.type;
     var gor = k.gorunus = boyali ? gorunusBul(kat.kural, kat.satirlar.get(k.ilk.code)) : null;
     this._uygula(k, { bgcolor: gor ? gor.renk : k.ilk.bgcolor });
+    this._yaziRengi(k);
     if (!gor || !gor.desen) return;
     k.desen = svgEl('path', {
       'class': 'desen', d: k.path.getAttribute('d'), display: k.durum.display,
       style: 'fill:' + this._desenBul(gor, 'harita')
     });
     k.g.appendChild(k.desen);
+  };
+
+  // Yazıyı zeminde okunur renge getirir (autoLabelColor). set() ile verilen yazı rengine dokunmaz.
+  Harita.prototype._yaziRengi = function (k) {
+    var o = this.options, d = this._degisiklikler[k.ilk.level][k.ilk.code];
+    if (d && d.label && var_mi(d.label, 'color')) return;
+    var elle = !!d && var_mi(d, 'bgcolor'), renk = o.labelColor;
+    if (o.autoLabelColor === 'all' ? elle || k.gorunus : o.autoLabelColor && k.gorunus && !elle) {
+      renk = okunanRenk(renk, k.durum.bgcolor);
+    }
+    k.text.setAttribute('fill', k.durum.label.color = renk);
   };
 
   // Görünüşün deseni için url(#…). Desenler ilk istendiklerinde kurulur: "lejant" olanı piksel
@@ -1314,6 +1417,7 @@
     if (!kayit || !this._gecerli(istek)) return;
     var alt = !drill ? null
       : kayit.level === 'il' ? { level: 'ilce', il: kod, bolge: null }
+      : this._seviyeler[kayit.level].grup ? { level: 'ilce', il: null, bolge: null, grup: kod, grupSeviyesi: kayit.level }
       : kayit.level === 'bolge' && drill === 'bolge' ? { level: 'il', il: null, bolge: kod } : null;
     if (alt && !e.defaultPrevented) this._git(alt);
     else if (this.options.selectable && (alt || !e.defaultPrevented)) this._secimiDegistir(kod, e);
